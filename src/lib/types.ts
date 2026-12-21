@@ -35,6 +35,11 @@ export interface Habit {
   kind: HabitKind;
   target: number;
   unit: string;
+  /**
+   * How much one tap adds for a count habit, so a 10 minute habit can be one
+   * 10 minute block, 2 × 5 or 5 × 2. Older habits don't have it; see stepOf().
+   */
+  step?: number;
   frequency: Frequency;
   /** Reminder times as "HH:MM", 24-hour. */
   reminders: string[];

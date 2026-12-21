@@ -5,7 +5,7 @@ import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import type { DayKey, Habit } from '../lib/types';
 import { actions, useAppState } from '../lib/store';
-import { currentStreak, frequencyLabel, isDone, isSkipped, progress, weekCount } from '../lib/habits';
+import { currentStreak, frequencyLabel, isDone, isSkipped, progress, stepOf, weekCount } from '../lib/habits';
 import { FONTS, glass, tint, useTheme } from '../lib/theme';
 import { Sheen } from './Glass';
 import { today } from '../lib/dates';
@@ -25,18 +25,22 @@ export function HabitRow({ habit, day, onOpenDay }: { habit: Habit; day: DayKey;
   const p = progress(habit, day);
   const streak = currentStreak(habit, day <= today() ? day : today(), settings.weekStart);
   const value = skipped ? 0 : habit.log[day]?.value ?? 0;
+  const step = stepOf(habit);
 
   let detail: string;
   if (skipped) detail = 'Rest day';
-  else if (habit.kind === 'count') detail = `${formatAmount(value)} / ${formatAmount(habit.target)} ${habit.unit}`;
+  else if (habit.kind === 'count') {
+    detail = `${formatAmount(value)} / ${formatAmount(habit.target)} ${habit.unit}`;
+    if (step < habit.target && step !== 1) detail += ` · ${formatAmount(step)} a tap`;
+  }
   else if (habit.frequency.type === 'perWeek') detail = `${weekCount(habit, day, settings.weekStart)} of ${habit.frequency.times} this week`;
   else detail = frequencyLabel(habit.frequency);
 
   const onCheck = () => {
-    if (habit.kind === 'count' && !done && habit.target > 20) return onOpenDay(habit.id);
-    if (habit.kind === 'count' && !done) actions.increment(habit.id, day, 1);
+    if (habit.kind === 'count' && !done && habit.target / step > 20) return onOpenDay(habit.id);
+    if (habit.kind === 'count' && !done) actions.increment(habit.id, day, step);
     else actions.toggle(habit.id, day);
-    const finishing = !done && (habit.kind === 'check' || value + 1 >= habit.target);
+    const finishing = !done && (habit.kind === 'check' || value + step >= habit.target);
     if (finishing) Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     else Haptics.selectionAsync();
   };
