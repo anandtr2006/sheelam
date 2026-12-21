@@ -45,6 +45,6 @@ Docs: https://docs.expo.dev/eas/index.md
 - Android only. Native settings live in `app.config.ts` (there is no `app.json`).
 - Habit logic in `src/lib/habits.ts`, `dates.ts`, `reminderPlan.ts` and `semver.ts` is pure and imports with `.ts` extensions so `node --test` can run it directly. Keep React and Expo imports out of those files.
 - `npm test` and `npm run typecheck` must pass before committing.
-- Releases: push a `vX.Y.Z` tag; `.github/workflows/release.yml` builds the signed APK the in-app updater installs.
+- Releases: bump `version` in package.json. When main gets a version with no `vX.Y.Z` tag yet, `.github/workflows/release.yml` builds the signed APK, creates the tag and publishes the GitHub Release that the in-app updater installs. Every change meant to reach the phone must bump the version.
 - Design preview: `npm run preview:web`, serve `dist-preview/` with an SPA fallback and open `/?demo` (add `&light` for the light theme). `?demo` loads sample habits from `src/lib/demo.ts`; it only works in the browser.
 - Look and feel: colours, fonts and shadows live in `src/lib/theme.ts`; shared pieces (Txt, Card, Button, Chip, Row, StatTile…) in `src/components/ui.tsx`. Use them instead of raw Text/View styling.

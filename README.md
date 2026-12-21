@@ -40,12 +40,11 @@ updates that arrive inside the app.
 ## Getting it on your phone
 
 1. Add the signing secrets (once, see below).
-2. Tag a release: `git tag v0.1.0 && git push origin v0.1.0`.
-3. The **Release APK** workflow builds `Sheelam-v0.1.0.apk` and attaches it to a GitHub Release.
-4. Open the release on your phone, download the APK and install it (allow installs from your browser when Android asks).
+2. Bump `version` in `package.json` and merge to main.
+3. The **Release APK** workflow builds `Sheelam-vX.Y.Z.apk`, creates the `vX.Y.Z` tag and publishes a GitHub Release.
+4. The first time, open the release on your phone and install the APK. After that the installed app offers each new release itself.
 
-From then on, every new tag is offered to the installed app automatically. Bump the version
-with each tag: `v0.1.1`, `v0.2.0` and so on. The Android version code is derived from it.
+The Android version code is derived from the version, so it must go up with every release.
 
 To try a build without releasing, open **Actions → Release APK → Run workflow** and download the APK from the run.
 
