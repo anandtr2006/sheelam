@@ -22,7 +22,7 @@ const config: ExpoConfig = {
     package: 'com.anandtr2006.sheelam',
     versionCode,
     adaptiveIcon: {
-      backgroundColor: '#7C5CFF',
+      backgroundColor: '#013A40',
       foregroundImage: './assets/android-icon-foreground.png',
       backgroundImage: './assets/android-icon-background.png',
       monochromeImage: './assets/android-icon-monochrome.png',
@@ -49,11 +49,11 @@ const config: ExpoConfig = {
     '@react-native-community/datetimepicker',
     [
       'expo-notifications',
-      { icon: './assets/notification-icon.png', color: '#7C5CFF' },
+      { icon: './assets/notification-icon.png', color: '#F5B40A' },
     ],
     [
       'expo-splash-screen',
-      { image: './assets/splash-icon.png', imageWidth: 160, backgroundColor: '#7C5CFF' },
+      { image: './assets/splash-icon.png', imageWidth: 200, backgroundColor: '#013A40' },
     ],
     './plugins/withReleaseSigning',
   ],
