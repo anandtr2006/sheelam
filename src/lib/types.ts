@@ -1,0 +1,65 @@
+/** A calendar day in the phone's local time, written as "YYYY-MM-DD". */
+export type DayKey = string;
+
+export type Frequency =
+  | { type: 'daily' }
+  /** Only on these weekdays. Sunday = 0 … Saturday = 6. */
+  | { type: 'weekdays'; days: number[] }
+  /** Any days, as long as it happens `times` times in the week. */
+  | { type: 'perWeek'; times: number }
+  /** Every `every` days, counted from the day the habit was created. */
+  | { type: 'interval'; every: number };
+
+export type HabitKind =
+  /** Done or not done. */
+  | 'check'
+  /** Measured: done when the day's value reaches `target` (glasses, pages, minutes…). */
+  | 'count';
+
+export interface DayEntry {
+  /** 1 for a done check habit; the amount for a count habit. */
+  value: number;
+  /** A deliberate rest day: it neither breaks nor extends a streak. */
+  skipped?: boolean;
+  note?: string;
+}
+
+export interface Habit {
+  id: string;
+  name: string;
+  /** Why this matters to you, shown on the habit's page. */
+  motivation?: string;
+  emoji: string;
+  color: string;
+  category: string;
+  kind: HabitKind;
+  target: number;
+  unit: string;
+  frequency: Frequency;
+  /** Reminder times as "HH:MM", 24-hour. */
+  reminders: string[];
+  /** Send one more nudge in the evening if the habit is still not done. */
+  nudge: boolean;
+  createdAt: DayKey;
+  archived: boolean;
+  order: number;
+  log: Record<DayKey, DayEntry>;
+}
+
+export interface Settings {
+  /** 0 = week starts on Sunday, 1 = Monday. */
+  weekStart: 0 | 1;
+  /** Time of the evening nudge for habits still not done, "HH:MM". */
+  nudgeTime: string;
+  theme: 'system' | 'light' | 'dark';
+  autoUpdate: boolean;
+  lastUpdateCheck?: number;
+  /** Release tag the person chose to skip. */
+  skippedVersion?: string;
+}
+
+export interface AppState {
+  version: 1;
+  habits: Habit[];
+  settings: Settings;
+}

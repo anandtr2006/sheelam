@@ -1,0 +1,140 @@
+// Shared update state plus the banner and dialog that offer an update.
+import React, { useEffect, useSyncExternalStore } from 'react';
+import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { checkForUpdate, downloadAndInstall, formatSize, type UpdateInfo } from '../lib/updater';
+import { actions, getState } from '../lib/store';
+import { useTheme } from '../lib/theme';
+import { Button } from './ui';
+
+type Status =
+  | { kind: 'idle' }
+  | { kind: 'checking' }
+  | { kind: 'none' }
+  | { kind: 'available'; info: UpdateInfo }
+  | { kind: 'downloading'; info: UpdateInfo; progress: number }
+  | { kind: 'ready'; info: UpdateInfo }
+  | { kind: 'error'; message: string; info?: UpdateInfo };
+
+let status: Status = { kind: 'idle' };
+let dialogOpen = false;
+const listeners = new Set<() => void>();
+const setStatus = (s: Status) => { status = s; listeners.forEach((l) => l()); };
+const setDialog = (open: boolean) => { dialogOpen = open; listeners.forEach((l) => l()); };
+const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
+
+export function useUpdateStatus() {
+  return useSyncExternalStore(subscribe, () => status);
+}
+
+export async function runUpdateCheck(manual: boolean): Promise<void> {
+  if (status.kind === 'checking' || status.kind === 'downloading') return;
+  setStatus({ kind: 'checking' });
+  try {
+    const info = await checkForUpdate();
+    actions.updateSettings({ lastUpdateCheck: Date.now() });
+    if (!info) return setStatus({ kind: 'none' });
+    setStatus({ kind: 'available', info });
+    if (manual) setDialog(true);
+  } catch (e) {
+    setStatus(manual ? { kind: 'error', message: (e as Error).message } : { kind: 'idle' });
+  }
+}
+
+export function openUpdateDialog() {
+  setDialog(true);
+}
+
+async function install(info: UpdateInfo) {
+  setStatus({ kind: 'downloading', info, progress: 0 });
+  try {
+    await downloadAndInstall(info, (progress) => setStatus({ kind: 'downloading', info, progress }));
+    setStatus({ kind: 'ready', info });
+  } catch (e) {
+    setStatus({ kind: 'error', message: (e as Error).message, info });
+  }
+}
+
+const SIX_HOURS = 6 * 60 * 60 * 1000;
+
+/** Quietly checks at launch (at most every six hours) when auto-update is on. */
+export function useAutoUpdateCheck(enabled: boolean) {
+  useEffect(() => {
+    if (!enabled || Platform.OS !== 'android' || __DEV__) return;
+    const last = getState().settings.lastUpdateCheck ?? 0;
+    if (Date.now() - last < SIX_HOURS) return;
+    const id = setTimeout(() => runUpdateCheck(false), 2500);
+    return () => clearTimeout(id);
+  }, [enabled]);
+}
+
+export function UpdateBanner() {
+  const t = useTheme();
+  const s = useUpdateStatus();
+  const skipped = getState().settings.skippedVersion;
+  if (s.kind !== 'available' || s.info.version === skipped) return null;
+  return (
+    <Pressable onPress={openUpdateDialog} style={[styles.banner, { backgroundColor: t.accent }]}>
+      <Text style={{ color: '#fff', fontWeight: '800' }}>✨ Sheelam {s.info.version} is ready</Text>
+      <Text style={{ color: '#fff', opacity: 0.85 }}>Tap to see what's new and update</Text>
+    </Pressable>
+  );
+}
+
+export function UpdateDialog() {
+  const t = useTheme();
+  const s = useUpdateStatus();
+  const open = useSyncExternalStore(subscribe, () => dialogOpen);
+  const info = 'info' in s ? s.info : undefined;
+  if (!open || !info) return null;
+  const close = () => setDialog(false);
+  return (
+    <Modal visible transparent animationType="fade" onRequestClose={close}>
+      <View style={styles.backdrop}>
+        <View style={[styles.dialog, { backgroundColor: t.card, borderColor: t.border }]}>
+          <Text style={{ color: t.text, fontSize: 22, fontWeight: '800' }}>Update to {info.version}</Text>
+          <Text style={{ color: t.muted, marginBottom: 12 }}>{formatSize(info.size)} · your habits stay as they are</Text>
+          <ScrollView style={{ maxHeight: 260 }}>
+            <Text style={{ color: t.text, lineHeight: 21 }}>{info.notes || 'Improvements and fixes.'}</Text>
+          </ScrollView>
+          {s.kind === 'downloading' && (
+            <View style={{ marginTop: 16 }}>
+              <View style={[styles.bar, { backgroundColor: t.empty }]}>
+                <View style={[styles.fill, { width: `${Math.round(s.progress * 100)}%`, backgroundColor: t.accent }]} />
+              </View>
+              <Text style={{ color: t.muted, marginTop: 6 }}>Downloading… {Math.round(s.progress * 100)}%</Text>
+            </View>
+          )}
+          {s.kind === 'ready' && (
+            <Text style={{ color: t.muted, marginTop: 16 }}>
+              Android's installer should be open. If it asks, allow Sheelam to install apps, then tap Update.
+            </Text>
+          )}
+          {s.kind === 'error' && <Text style={{ color: t.danger, marginTop: 16 }}>{s.message}</Text>}
+          <View style={{ gap: 10, marginTop: 18 }}>
+            {s.kind !== 'downloading' && (
+              <Button title={s.kind === 'ready' ? 'Open installer again' : 'Update now'} onPress={() => install(info)} />
+            )}
+            <Button
+              title="Not now"
+              kind="ghost"
+              onPress={close}
+            />
+            {s.kind === 'available' && (
+              <Pressable onPress={() => { actions.updateSettings({ skippedVersion: info.version }); close(); }}>
+                <Text style={{ color: t.muted, textAlign: 'center', padding: 6 }}>Skip this version</Text>
+              </Pressable>
+            )}
+          </View>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+const styles = StyleSheet.create({
+  banner: { borderRadius: 18, padding: 14, gap: 2 },
+  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', padding: 24 },
+  dialog: { borderRadius: 24, padding: 22, borderWidth: StyleSheet.hairlineWidth },
+  bar: { height: 8, borderRadius: 4, overflow: 'hidden' },
+  fill: { height: 8, borderRadius: 4 },
+});
