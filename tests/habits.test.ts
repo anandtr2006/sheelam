@@ -5,7 +5,7 @@ import { addDays, daysBetween, lastNDays, startOfWeek, toKey, fromKey } from '..
 import {
   bestStreak, completionRate, createHabit, currentStreak, daySummary, frequencyLabel,
   increment, isDone, needsAction, parseBackup, perfectDayStreak, setSkipped, showsOnDay,
-  strength, toggle, completionsByMonth,
+  strength, toggle, completionsByMonth, applyInput, splitOptions, stepLabel, stepOf,
 } from '../src/lib/habits.ts';
 import type { Habit } from '../src/lib/types.ts';
 
@@ -169,4 +169,29 @@ test('firstEmoji keeps one whole emoji typed from the keyboard', async () => {
   assert.equal(firstEmoji('✍️'), '✍️');
   assert.equal(firstEmoji('abc'), null);
   assert.equal(firstEmoji(''), null);
+});
+
+test('check-in size: timed habits split into equal blocks', () => {
+  const med = createHabit({ name: 'Meditate', kind: 'count', target: 10, unit: 'min' }, TODAY);
+  assert.equal(stepOf(med), 10); // one 10 minute block by default
+  assert.deepEqual(splitOptions(10), [10, 5, 2, 1]);
+  assert.equal(stepLabel(10, 5, 'min'), '2 × 5 min');
+  assert.equal(stepLabel(10, 10, 'min'), '1 × 10 min');
+  assert.equal(stepLabel(10, 3, 'min'), '3 min each');
+
+  const twoByFive = applyInput(med, { name: 'Meditate', kind: 'count', target: 10, unit: 'min', step: 5 });
+  assert.equal(stepOf(twoByFive), 5);
+  let h = increment(twoByFive, TODAY, stepOf(twoByFive), TODAY);
+  assert.equal(isDone(h, TODAY), false);
+  h = increment(h, TODAY, stepOf(h), TODAY);
+  assert.equal(isDone(h, TODAY), true);
+
+  // Non-timed habits keep counting one at a time; a step never exceeds the target.
+  assert.equal(stepOf(createHabit({ name: 'Water', kind: 'count', target: 8, unit: 'glasses' }, TODAY)), 1);
+  assert.equal(stepOf(applyInput(med, { name: 'M', kind: 'count', target: 10, unit: 'min', step: 50 })), 10);
+  // Older saved habits without a step still work, and backups keep it.
+  const { step: _drop, ...old } = twoByFive;
+  assert.equal(stepOf(old as Habit), 10);
+  const restored = parseBackup(JSON.parse(JSON.stringify({ version: 1, habits: [twoByFive], settings: {} })), TODAY);
+  assert.equal(stepOf(restored.habits[0]), 5);
 });

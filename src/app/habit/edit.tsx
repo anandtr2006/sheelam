@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Frequency, HabitKind } from '../../lib/types';
 import { actions, useHabit } from '../../lib/store';
 import { CATEGORIES, TEMPLATES } from '../../lib/templates';
+import { defaultStep, splitOptions, stepLabel } from '../../lib/habits';
 import { FONTS, HABIT_COLORS, glass, shadow, tint, useTheme } from '../../lib/theme';
 import { Backdrop, Sheen } from '../../components/Glass';
 import { formatTime, WEEKDAY_SHORT } from '../../lib/dates';
@@ -59,6 +60,7 @@ export default function EditHabit() {
   const [kind, setKind] = useState<HabitKind>(src?.kind ?? 'check');
   const [target, setTarget] = useState(String(src?.kind === 'count' ? src.target : 10));
   const [unit, setUnit] = useState(src?.unit || 'min');
+  const [step, setStep] = useState(src?.kind === 'count' && src.step ? String(src.step) : '');
   const f0 = src?.frequency ?? { type: 'daily' as const };
   const [freq, setFreq] = useState<FreqType>(f0.type);
   const [days, setDays] = useState<number[]>(f0.type === 'weekdays' ? f0.days : [1, 2, 3, 4, 5]);
@@ -92,10 +94,14 @@ export default function EditHabit() {
     DateTimePickerAndroid.open({ value: base, mode: 'time', is24Hour: false, onValueChange: (_e, date) => apply(date) });
   };
 
+  const targetNum = Math.max(1, Math.round(Number(target.replace(',', '.')) || 1));
+  const stepNum = Math.min(targetNum, Number(step.replace(',', '.')) || defaultStep(targetNum, unit));
+  const splits = splitOptions(targetNum);
+
   const save = async () => {
     const input = {
       name, emoji, color, category, motivation, kind,
-      target: Number(target.replace(',', '.')) || 1, unit, frequency, reminders, nudge,
+      target: targetNum, unit, step: Number(step.replace(',', '.')) || undefined, frequency, reminders, nudge,
     };
     try {
       if (existing) actions.editHabit(existing.id, input);
@@ -166,6 +172,27 @@ export default function EditHabit() {
             <View style={{ flexDirection: 'row', gap: 10 }}>
               <View style={{ flex: 1 }}><Field label="Daily target" value={target} onChangeText={setTarget} keyboardType="decimal-pad" /></View>
               <View style={{ flex: 1.3 }}><Field label="Unit" value={unit} onChangeText={setUnit} placeholder="pages, glasses, min" /></View>
+            </View>
+          )}
+          {kind === 'count' && (
+            <View style={{ gap: 10 }}>
+              <Txt variant="label">Each check-in</Txt>
+              <View style={styles.wrap}>
+                {splits.map((s) => (
+                  <Chip key={s} label={stepLabel(targetNum, s, unit)} selected={stepNum === s} color={color} onPress={() => setStep(String(s))} />
+                ))}
+              </View>
+              <Field
+                value={step}
+                onChangeText={setStep}
+                keyboardType="decimal-pad"
+                placeholder={`Or any amount per tap (now ${stepNum}${unit ? ` ${unit}` : ''})`}
+              />
+              <Txt variant="caption">
+                {stepNum >= targetNum
+                  ? 'One tap completes the day.'
+                  : `Each tap on the circle adds ${stepNum}${unit ? ` ${unit}` : ''}. ${Math.ceil(targetNum / stepNum)} taps complete the day.`}
+              </Txt>
             </View>
           )}
         </Card>

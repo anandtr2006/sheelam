@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { actions, useAppState, useHabit } from '../../lib/store';
 import {
   bestStreak, completionRate, completionsByMonth, currentStreak, frequencyLabel, strength, streakLabel, totalCompletions,
+  isTimeUnit, stepLabel, stepOf,
 } from '../../lib/habits';
 import { formatTime, today } from '../../lib/dates';
 import { FONTS, shadow, tint, useTheme } from '../../lib/theme';
@@ -55,6 +56,8 @@ export default function HabitDetail() {
   const chips = [
     { icon: 'repeat' as const, text: frequencyLabel(habit.frequency) },
     ...(habit.kind === 'count' ? [{ icon: 'flag' as const, text: `${habit.target} ${habit.unit} a day` }] : []),
+    ...(habit.kind === 'count' && stepOf(habit) < habit.target && (stepOf(habit) > 1 || isTimeUnit(habit.unit))
+      ? [{ icon: 'apps' as const, text: stepLabel(habit.target, stepOf(habit), habit.unit) }] : []),
     ...habit.reminders.map((r) => ({ icon: 'notifications' as const, text: formatTime(r) })),
   ];
 

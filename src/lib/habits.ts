@@ -32,6 +32,8 @@ export interface HabitInput {
   kind?: Habit['kind'];
   target?: number;
   unit?: string;
+  /** Amount added per check-in for a count habit. */
+  step?: number;
   frequency?: Frequency;
   reminders?: string[];
   nudge?: boolean;
@@ -67,6 +69,9 @@ export function applyInput(base: Habit, input: HabitInput): Habit {
   if (!name) throw new Error('Give your habit a name');
   const kind = input.kind ?? base.kind;
   const target = kind === 'count' ? Math.max(1, Math.round(input.target ?? base.target)) : 1;
+  const unit = kind === 'count' ? (input.unit ?? base.unit).trim() : '';
+  const wanted = input.step ?? (input.target !== undefined || input.unit !== undefined ? undefined : base.step);
+  const step = kind === 'count' ? cleanStep(wanted, target, unit) : undefined;
   const reminders = [...new Set((input.reminders ?? base.reminders).filter((t) => TIME_RE.test(t)))].sort();
   return {
     ...base,
@@ -77,7 +82,8 @@ export function applyInput(base: Habit, input: HabitInput): Habit {
     category: input.category ?? base.category,
     kind,
     target,
-    unit: kind === 'count' ? (input.unit ?? base.unit).trim() : '',
+    unit,
+    step,
     frequency: cleanFrequency(input.frequency ?? base.frequency),
     reminders,
     nudge: input.nudge ?? base.nudge,
@@ -103,6 +109,53 @@ export function createHabit(input: HabitInput, todayKey: DayKey, order = 0): Hab
     log: {},
   };
   return applyInput(blank, input);
+}
+
+// ---------------------------------------------------------------- check-in size
+
+const TIME_UNITS = /^(s|secs?|seconds?|m|mins?|minutes?|h|hrs?|hours?)$/i;
+
+/** Minutes, hours or seconds. */
+export function isTimeUnit(unit: string): boolean {
+  return TIME_UNITS.test(unit.trim());
+}
+
+/** Timed habits are one block by default; everything else counts up by one. */
+export function defaultStep(target: number, unit: string): number {
+  return isTimeUnit(unit) ? target : 1;
+}
+
+function cleanStep(step: number | undefined, target: number, unit: string): number {
+  if (step === undefined || !Number.isFinite(step) || step <= 0) return defaultStep(target, unit);
+  return Math.min(target, Math.round(step * 100) / 100);
+}
+
+/** How much one tap adds. */
+export function stepOf(habit: Habit): number {
+  if (habit.kind !== 'count') return 1;
+  const s = habit.step;
+  return s && s > 0 ? Math.min(s, habit.target) : defaultStep(habit.target, habit.unit);
+}
+
+/**
+ * Ways to split a daily target into equal check-ins, biggest blocks first:
+ * 10 → 10, 5, 2, 1 (1 × 10, 2 × 5, 5 × 2, 10 × 1). At most 20 check-ins.
+ */
+export function splitOptions(target: number, max = 6): number[] {
+  if (!Number.isInteger(target) || target < 1) return [];
+  const out: number[] = [];
+  for (let parts = 1; parts <= Math.min(target, 20) && out.length < max; parts++) {
+    if (target % parts === 0) out.push(target / parts);
+  }
+  return out;
+}
+
+/** "2 × 5 min", or "5 min each" when the blocks don't divide the target evenly. */
+export function stepLabel(target: number, step: number, unit: string): string {
+  const u = unit ? ` ${unit}` : '';
+  const parts = target / step;
+  if (Number.isInteger(parts)) return `${parts} × ${step}${u}`;
+  return `${step}${u} each`;
 }
 
 // ---------------------------------------------------------------- one day
@@ -438,6 +491,7 @@ export function parseBackup(raw: unknown, todayKey: DayKey): AppState {
         kind: h.kind === 'count' ? 'count' : 'check',
         target: typeof h.target === 'number' ? h.target : 1,
         unit: typeof h.unit === 'string' ? h.unit : '',
+        step: typeof h.step === 'number' ? h.step : undefined,
         frequency,
         reminders: Array.isArray(h.reminders) ? h.reminders : [],
         nudge: h.nudge !== false,

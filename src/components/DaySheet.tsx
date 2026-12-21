@@ -6,7 +6,7 @@ import * as Haptics from 'expo-haptics';
 import type { DayKey } from '../lib/types';
 import { actions, useHabit } from '../lib/store';
 import { fromKey, today, WEEKDAY_SHORT, MONTHS } from '../lib/dates';
-import { goal, isDone, isSkipped } from '../lib/habits';
+import { goal, isDone, isSkipped, stepOf } from '../lib/habits';
 import { FONTS, tint, useTheme } from '../lib/theme';
 import { Button, Chip, ToggleRow, Txt } from './ui';
 import { Sheen } from './Glass';
@@ -49,7 +49,8 @@ export function DaySheet({ habitId, day, onClose }: { habitId?: string; day: Day
     if (n >= goal(habit) && value < goal(habit)) Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     else Haptics.selectionAsync();
   };
-  const steps = habit.target <= 20 ? [1, 2, 5] : [Math.round(habit.target / 10), Math.round(habit.target / 4), Math.round(habit.target / 2)];
+  const step = stepOf(habit);
+  const steps = step > 1 ? [step, step * 2].filter((s) => s < habit.target) : habit.target <= 20 ? [1, 2, 5] : [Math.round(habit.target / 10), Math.round(habit.target / 4), Math.round(habit.target / 2)];
 
   return (
     <Modal visible transparent animationType="slide" onRequestClose={close}>
@@ -71,7 +72,7 @@ export function DaySheet({ habitId, day, onClose }: { habitId?: string; day: Day
           {habit.kind === 'count' ? (
             <View style={{ gap: 16, alignItems: 'center', marginVertical: 8 }}>
               <View style={styles.stepper}>
-                <Pressable onPress={() => set(value - 1)} style={[styles.round, { backgroundColor: t.cardAlt }]}>
+                <Pressable onPress={() => set(value - step)} style={[styles.round, { backgroundColor: t.cardAlt }]}>
                   <Ionicons name="remove" size={26} color={t.text} />
                 </Pressable>
                 <ProgressRing size={132} stroke={10} progress={Math.min(1, value / goal(habit))} color={habit.color} track={tint(habit.color, 0.18, t.card)}>
@@ -85,7 +86,7 @@ export function DaySheet({ habitId, day, onClose }: { habitId?: string; day: Day
                   />
                   <Txt variant="caption">of {formatAmount(habit.target)} {habit.unit}</Txt>
                 </ProgressRing>
-                <Pressable onPress={() => set(value + 1)} style={[styles.round, { backgroundColor: habit.color }]}>
+                <Pressable onPress={() => set(value + step)} style={[styles.round, { backgroundColor: habit.color }]}>
                   <Ionicons name="add" size={26} color="#fff" />
                 </Pressable>
               </View>
