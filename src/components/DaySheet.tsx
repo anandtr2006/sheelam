@@ -9,6 +9,7 @@ import { fromKey, today, WEEKDAY_SHORT, MONTHS } from '../lib/dates';
 import { goal, isDone, isSkipped } from '../lib/habits';
 import { FONTS, tint, useTheme } from '../lib/theme';
 import { Button, Chip, ToggleRow, Txt } from './ui';
+import { Sheen } from './Glass';
 import { ProgressRing } from './ProgressRing';
 import { formatAmount } from './HabitRow';
 
@@ -54,7 +55,8 @@ export function DaySheet({ habitId, day, onClose }: { habitId?: string; day: Day
     <Modal visible transparent animationType="slide" onRequestClose={close}>
       <Pressable style={styles.backdrop} onPress={close} />
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <View style={[styles.sheet, { backgroundColor: t.card }]}>
+        <View style={[styles.sheet, { backgroundColor: t.sheet, borderWidth: 1, borderColor: t.glassBorder, borderTopColor: t.glassEdge }]}>
+          <Sheen radius={30} strength={0.7} />
           <View style={[styles.handle, { backgroundColor: t.empty }]} />
           <View style={styles.head}>
             <View style={[styles.icon, { backgroundColor: tint(habit.color, t.dark ? 0.24 : 0.17, t.card) }]}>

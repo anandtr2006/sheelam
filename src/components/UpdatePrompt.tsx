@@ -6,6 +6,7 @@ import { actions, getState } from '../lib/store';
 import { FONTS, useTheme } from '../lib/theme';
 import { Ionicons } from '@expo/vector-icons';
 import { Button } from './ui';
+import { Sheen } from './Glass';
 
 type Status =
   | { kind: 'idle' }
@@ -95,7 +96,8 @@ export function UpdateDialog() {
   return (
     <Modal visible transparent animationType="fade" onRequestClose={close}>
       <View style={styles.backdrop}>
-        <View style={[styles.dialog, { backgroundColor: t.card, borderColor: t.border }]}>
+        <View style={[styles.dialog, { backgroundColor: t.sheet, borderColor: t.glassBorder, borderTopColor: t.glassEdge }]}>
+          <Sheen radius={28} strength={0.7} />
           <Text style={{ color: t.text, fontSize: 22, fontFamily: FONTS.heavy }}>Update to {info.version}</Text>
           <Text style={{ color: t.muted, marginBottom: 12, fontFamily: FONTS.regular }}>{formatSize(info.size)} · your habits stay as they are</Text>
           <ScrollView style={{ maxHeight: 260 }}>

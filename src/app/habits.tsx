@@ -6,7 +6,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { actions, useAppState } from '../lib/store';
 import { frequencyLabel, strength } from '../lib/habits';
 import { today } from '../lib/dates';
-import { shadow, tint, useTheme } from '../lib/theme';
+import { glass, tint, useTheme } from '../lib/theme';
+import { Backdrop, Sheen } from '../components/Glass';
 import { Button, SectionHeader, Txt } from '../components/ui';
 import type { Habit } from '../lib/types';
 
@@ -22,7 +23,7 @@ export default function AllHabits() {
     <Pressable
       key={h.id}
       onPress={() => router.push(`/habit/${h.id}`)}
-      style={({ pressed }) => [styles.row, shadow(t), { backgroundColor: t.card, borderColor: t.border, opacity: h.archived ? 0.6 : 1, transform: [{ scale: pressed ? 0.985 : 1 }] }]}
+      style={({ pressed }) => [styles.row, glass(t), { opacity: h.archived ? 0.6 : 1, transform: [{ scale: pressed ? 0.985 : 1 }] }]}
     >
       <View style={[styles.icon, { backgroundColor: tint(h.color, t.dark ? 0.24 : 0.17, t.card) }]}>
         <Text style={{ fontSize: 22 }}>{h.emoji}</Text>
@@ -45,6 +46,8 @@ export default function AllHabits() {
   );
 
   return (
+    <View style={{ flex: 1 }}>
+    <Backdrop calm />
     <ScrollView contentContainerStyle={{ paddingHorizontal: 18, paddingTop: 6, gap: 10, paddingBottom: 48 }}>
       {active.length === 0 && <Txt muted style={{ textAlign: 'center', marginVertical: 24 }}>No habits yet.</Txt>}
       {active.map((h, i) => row(h, i, active, true))}
@@ -58,6 +61,7 @@ export default function AllHabits() {
         </>
       )}
     </ScrollView>
+    </View>
   );
 }
 

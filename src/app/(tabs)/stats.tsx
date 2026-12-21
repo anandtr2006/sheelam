@@ -8,13 +8,15 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppState } from '../../lib/store';
 import { addDays, fromKey, lastNDays, startOfWeek, today, WEEKDAY_SHORT } from '../../lib/dates';
 import { bestStreak, currentStreak, daySummary, perfectDayStreak, strength, totalCompletions, entryDone } from '../../lib/habits';
-import { FONTS, shadow, tint, useTheme } from '../../lib/theme';
+import { FONTS, glass, tint, useTheme } from '../../lib/theme';
+import { Sheen, useTabBarSpace } from '../../components/Glass';
 import { Heatmap } from '../../components/Charts';
 import { Card, SectionHeader, StatTile, Txt } from '../../components/ui';
 
 export default function Stats() {
   const t = useTheme();
   const insets = useSafeAreaInsets();
+  const barSpace = useTabBarSpace();
   const { habits, settings } = useAppState();
   const ws = settings.weekStart;
   const todayKey = today();
@@ -55,7 +57,7 @@ export default function Stats() {
   const total = active.reduce((n, h) => n + totalCompletions(h), 0);
 
   return (
-    <ScrollView contentContainerStyle={{ paddingHorizontal: 18, paddingTop: insets.top + 14, paddingBottom: 40, gap: 12 }} showsVerticalScrollIndicator={false}>
+    <ScrollView contentContainerStyle={{ paddingHorizontal: 18, paddingTop: insets.top + 14, paddingBottom: barSpace + 24, gap: 12 }} showsVerticalScrollIndicator={false}>
       <Txt variant="display">Progress</Txt>
 
       {active.length === 0 ? (
@@ -66,7 +68,8 @@ export default function Stats() {
         </Card>
       ) : (
         <>
-          <LinearGradient colors={[t.heroFrom, t.heroTo]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.hero, shadow(t, 2)]}>
+          <LinearGradient colors={[t.heroFrom, t.heroTo]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.hero, glass(t), { boxShadow: t.dark ? '0px 14px 36px rgba(0,0,0,0.35)' : '0px 12px 30px rgba(6,49,58,0.25)' }]}>
+            <Sheen radius={28} />
             <Text style={styles.heroLabel}>THIS WEEK</Text>
             <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 10 }}>
               <Text style={styles.heroValue}>{thisRate === null ? '–' : `${Math.round(thisRate * 100)}%`}</Text>

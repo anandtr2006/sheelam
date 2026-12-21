@@ -6,7 +6,8 @@ import { router } from 'expo-router';
 import type { DayKey, Habit } from '../lib/types';
 import { actions, useAppState } from '../lib/store';
 import { currentStreak, frequencyLabel, isDone, isSkipped, progress, weekCount } from '../lib/habits';
-import { FONTS, shadow, tint, useTheme } from '../lib/theme';
+import { FONTS, glass, tint, useTheme } from '../lib/theme';
+import { Sheen } from './Glass';
 import { today } from '../lib/dates';
 import { CheckButton } from './CheckButton';
 import { Txt } from './ui';
@@ -46,13 +47,16 @@ export function HabitRow({ habit, day, onOpenDay }: { habit: Habit; day: DayKey;
     <Pressable
       onPress={() => router.push(`/habit/${habit.id}`)}
       onLongPress={() => onOpenDay(habit.id)}
-      style={({ pressed }) => [styles.row, shadow(t), {
-        backgroundColor: done ? tint(habit.color, t.dark ? 0.13 : 0.09, t.card) : t.card,
-        borderColor: done ? tint(habit.color, 0.35, t.card) : t.border,
+      style={({ pressed }) => [styles.row, glass(t), done && {
+        backgroundColor: habit.color + (t.dark ? '24' : '22'),
+        borderColor: habit.color + '55',
+        borderTopColor: t.glassEdge,
+      }, {
         transform: [{ scale: pressed ? 0.985 : 1 }],
         opacity: skipped ? 0.65 : 1,
       }]}
     >
+      <Sheen radius={24} />
       <View style={[styles.icon, { backgroundColor: tint(habit.color, t.dark ? 0.24 : 0.17, t.card) }]}>
         <Text style={{ fontSize: 25 }}>{habit.emoji}</Text>
       </View>
@@ -89,7 +93,7 @@ export function HabitRow({ habit, day, onOpenDay }: { habit: Habit; day: DayKey;
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 14, paddingLeft: 14, paddingRight: 16, borderRadius: 24, borderWidth: StyleSheet.hairlineWidth },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 14, paddingLeft: 14, paddingRight: 16, borderRadius: 24 },
   icon: { width: 52, height: 52, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   meta: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   streak: { flexDirection: 'row', alignItems: 'center', gap: 3, borderRadius: 999, paddingHorizontal: 7, paddingVertical: 2 },

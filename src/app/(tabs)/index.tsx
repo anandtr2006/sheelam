@@ -7,7 +7,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getState, useAppState } from '../../lib/store';
 import { addDays, fromKey, MONTHS, startOfWeek, today, WEEKDAY_SHORT } from '../../lib/dates';
 import { daySummary, isDone, isSkipped, perfectDayStreak, showsOnDay } from '../../lib/habits';
-import { FONTS, shadow, tint, useTheme } from '../../lib/theme';
+import { FONTS, glass, tint, useTheme } from '../../lib/theme';
+import { Sheen, useTabBarSpace } from '../../components/Glass';
 import { askPermission, hasPermission, syncReminders } from '../../lib/reminders';
 import { HabitRow } from '../../components/HabitRow';
 import { DaySheet } from '../../components/DaySheet';
@@ -34,6 +35,7 @@ const QUOTES = [
 export default function Today() {
   const t = useTheme();
   const insets = useSafeAreaInsets();
+  const barSpace = useTabBarSpace();
   const { habits, settings } = useAppState();
   const todayKey = today();
   const [day, setDay] = useState(todayKey);
@@ -81,8 +83,8 @@ export default function Today() {
   const name = settings.name?.trim();
 
   return (
-    <View style={{ flex: 1, backgroundColor: t.bg }}>
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 18, paddingTop: insets.top + 14, paddingBottom: 120, gap: 12 }} showsVerticalScrollIndicator={false}>
+    <View style={{ flex: 1 }}>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 18, paddingTop: insets.top + 14, paddingBottom: barSpace + 90, gap: 12 }} showsVerticalScrollIndicator={false}>
         <View style={styles.header}>
           <View style={{ flex: 1 }}>
             <Txt variant="label" color={t.accent}>
@@ -95,7 +97,8 @@ export default function Today() {
           <IconButton icon="list" onPress={() => router.push('/habits')} />
         </View>
 
-        <View style={[styles.weekCard, shadow(t), { backgroundColor: t.card, borderColor: t.border }]}>
+        <View style={[styles.weekCard, glass(t)]}>
+          <Sheen radius={24} />
           {week.map((k) => {
             const s = daySummary(habits, k, settings.weekStart);
             const future = k > todayKey;
@@ -105,7 +108,7 @@ export default function Today() {
               <Pressable key={k} disabled={future} onPress={() => setDay(k)} style={[styles.dayCol, { opacity: future ? 0.35 : 1 }]}>
                 <Text style={[styles.dow, { color: selected ? t.accent : t.muted }]}>{WEEKDAY_SHORT[fromKey(k).getDay()].slice(0, 2)}</Text>
                 <ProgressRing size={38} stroke={3} progress={s.total ? s.done / s.total : 0} color={full ? t.leaf : t.accent} track={t.empty}>
-                  <View style={[styles.dayDot, { backgroundColor: selected ? t.accent : 'transparent' }]}>
+                  <View style={[styles.dayDot, selected && { backgroundColor: t.accent, borderWidth: 1, borderColor: 'rgba(255,255,255,0.25)', borderTopColor: 'rgba(255,255,255,0.7)' }]}>
                     <Text style={{ color: selected ? t.onAccent : t.text, fontFamily: FONTS.bold, fontSize: 13.5 }}>{fromKey(k).getDate()}</Text>
                   </View>
                 </ProgressRing>
@@ -124,7 +127,7 @@ export default function Today() {
               setNotifOk(ok);
               if (ok) syncReminders(getState());
             }}
-            style={[styles.notice, { backgroundColor: tint(t.accent, 0.14, t.card), borderColor: tint(t.accent, 0.4, t.card) }]}
+            style={[styles.notice, glass(t), { backgroundColor: tint(t.accent, 0.14, t.card) + '99', borderColor: tint(t.accent, 0.4, t.card) }]}
           >
             <Ionicons name="notifications" size={22} color={t.accent} />
             <View style={{ flex: 1 }}>
@@ -136,7 +139,8 @@ export default function Today() {
         )}
 
         {active.length === 0 ? (
-          <View style={[styles.empty, { backgroundColor: t.card, borderColor: t.border }, shadow(t)]}>
+          <View style={[styles.empty, glass(t)]}>
+            <Sheen radius={28} />
             <View style={[styles.emptyIcon, { backgroundColor: tint(t.leaf, 0.18, t.card) }]}>
               <Text style={{ fontSize: 46 }}>🌱</Text>
             </View>
@@ -148,7 +152,8 @@ export default function Today() {
           </View>
         ) : (
           <>
-            <LinearGradient colors={[t.heroFrom, t.heroTo]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.hero, shadow(t, 2)]}>
+            <LinearGradient colors={[t.heroFrom, t.heroTo]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.hero, glass(t), { boxShadow: t.dark ? '0px 14px 36px rgba(0,0,0,0.35)' : '0px 12px 30px rgba(6,49,58,0.25)' }]}>
+              <Sheen radius={28} />
               <ProgressRing size={92} stroke={9} progress={ratio} color={allDone ? '#6EDB7E' : '#F5B40A'} track="rgba(255,255,255,0.12)">
                 {allDone ? (
                   <Text style={{ fontSize: 36 }}>🎉</Text>
@@ -183,7 +188,7 @@ export default function Today() {
                 <SectionHeader title={isToday ? 'Not today' : 'Not due'} count={notToday.length} />
                 <View style={styles.notTodayWrap}>
                   {notToday.map((h) => (
-                    <Pressable key={h.id} onPress={() => router.push(`/habit/${h.id}`)} style={[styles.notTodayChip, { backgroundColor: t.card, borderColor: t.border }]}>
+                    <Pressable key={h.id} onPress={() => router.push(`/habit/${h.id}`)} style={[styles.notTodayChip, glass(t), { boxShadow: 'none' }]}>
                       <Text style={{ fontSize: 15 }}>{h.emoji}</Text>
                       <Txt variant="caption" style={{ fontFamily: FONTS.medium }}>{h.name}</Txt>
                     </Pressable>
@@ -200,8 +205,14 @@ export default function Today() {
 
       <Pressable
         onPress={() => router.push('/habit/new')}
-        style={({ pressed }) => [styles.fab, shadow(t, 2), { backgroundColor: t.accent, transform: [{ scale: pressed ? 0.94 : 1 }] }]}
+        style={({ pressed }) => [styles.fab, {
+          bottom: barSpace + 14,
+          backgroundColor: t.accent,
+          boxShadow: `0px 10px 26px ${t.accent}66`,
+          transform: [{ scale: pressed ? 0.92 : 1 }],
+        }]}
       >
+        <Sheen radius={31} strength={0.9} />
         <Ionicons name="add" size={32} color={t.onAccent} />
       </Pressable>
 
@@ -212,17 +223,17 @@ export default function Today() {
 
 const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 2 },
-  weekCard: { flexDirection: 'row', justifyContent: 'space-between', borderRadius: 24, paddingVertical: 12, paddingHorizontal: 8, borderWidth: StyleSheet.hairlineWidth },
+  weekCard: { flexDirection: 'row', justifyContent: 'space-between', borderRadius: 24, paddingVertical: 12, paddingHorizontal: 8 },
   dayCol: { alignItems: 'center', gap: 6, flex: 1 },
   dow: { fontFamily: FONTS.bold, fontSize: 11.5, letterSpacing: 0.3 },
   dayDot: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
   todayMark: { width: 5, height: 5, borderRadius: 3 },
   notice: { flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 20, padding: 14, borderWidth: 1 },
   hero: { flexDirection: 'row', alignItems: 'center', gap: 18, borderRadius: 28, padding: 20 },
-  heroChip: { flexDirection: 'row', alignSelf: 'flex-start', alignItems: 'center', gap: 5, backgroundColor: 'rgba(255,255,255,0.12)', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5, marginTop: 6 },
-  empty: { alignItems: 'center', gap: 10, borderRadius: 28, padding: 28, borderWidth: StyleSheet.hairlineWidth, marginTop: 8 },
+  heroChip: { flexDirection: 'row', alignSelf: 'flex-start', alignItems: 'center', gap: 5, backgroundColor: 'rgba(255,255,255,0.14)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)', borderTopColor: 'rgba(255,255,255,0.35)', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5, marginTop: 6 },
+  empty: { alignItems: 'center', gap: 10, borderRadius: 28, padding: 28, marginTop: 8 },
   emptyIcon: { width: 96, height: 96, borderRadius: 48, alignItems: 'center', justifyContent: 'center', marginBottom: 6 },
   notTodayWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  notTodayChip: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7, borderWidth: StyleSheet.hairlineWidth },
-  fab: { position: 'absolute', right: 20, bottom: 20, width: 62, height: 62, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  notTodayChip: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7 },
+  fab: { position: 'absolute', right: 22, width: 62, height: 62, borderRadius: 31, borderWidth: 1, borderColor: 'rgba(255,255,255,0.25)', borderTopColor: 'rgba(255,255,255,0.75)', alignItems: 'center', justifyContent: 'center' },
 });
