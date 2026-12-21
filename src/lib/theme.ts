@@ -25,7 +25,13 @@ export const FONTS = {
   heavy: 'PlusJakartaSans_800ExtraBold',
 };
 
-const dark = {
+export type Theme = {
+  dark: boolean;
+  aurora: string[];
+  auroraAlpha: number[];
+} & { [K in Exclude<keyof typeof darkBase, 'dark' | 'aurora' | 'auroraAlpha'>]: string };
+
+const darkBase = {
   dark: true,
   bg: '#03252A',
   bgDeep: '#021B1F',
@@ -41,13 +47,25 @@ const dark = {
   leaf: '#6EDB7E',
   danger: '#FF7A7A',
   empty: '#15464D',
-  heroFrom: '#0E4A51',
-  heroTo: '#06313A',
+  heroFrom: 'rgba(24,120,128,0.55)',
+  heroTo: 'rgba(6,49,58,0.35)',
   tabBar: '#062C31',
   shadow: '#000000',
+  // Liquid glass: see-through surfaces with a bright rim and a soft sheen.
+  glass: 'rgba(255,255,255,0.065)',
+  glassStrong: 'rgba(255,255,255,0.12)',
+  glassBorder: 'rgba(255,255,255,0.12)',
+  glassEdge: 'rgba(255,255,255,0.34)',
+  sheen: 'rgba(255,255,255,0.11)',
+  bar: 'rgba(9,52,58,0.9)',
+  sheet: 'rgba(12,56,62,0.97)',
+  glassShadow: '0px 10px 30px rgba(0,0,0,0.28)',
+  aurora: ['#13A3A0', '#F5B40A', '#4ADE80', '#3B82F6'],
+  auroraAlpha: [0.55, 0.22, 0.26, 0.3],
 };
+const dark: Theme = darkBase;
 
-const light: typeof dark = {
+const light: Theme = {
   dark: false,
   bg: '#F6F2E9',
   bgDeep: '#EDE7DA',
@@ -63,13 +81,22 @@ const light: typeof dark = {
   leaf: '#34B15A',
   danger: '#E5484D',
   empty: '#EAE3D3',
-  heroFrom: '#0E4A51',
-  heroTo: '#06313A',
+  heroFrom: 'rgba(14,90,98,0.94)',
+  heroTo: 'rgba(6,49,58,0.9)',
   tabBar: '#FFFFFF',
   shadow: '#4A3B12',
+  glass: 'rgba(255,255,255,0.58)',
+  glassStrong: 'rgba(255,255,255,0.78)',
+  glassBorder: 'rgba(255,255,255,0.75)',
+  glassEdge: 'rgba(255,255,255,1)',
+  sheen: 'rgba(255,255,255,0.55)',
+  bar: 'rgba(255,255,255,0.86)',
+  sheet: 'rgba(252,250,245,0.98)',
+  glassShadow: '0px 8px 24px rgba(74,59,18,0.10)',
+  aurora: ['#2DD4BF', '#F5B40A', '#86EFAC', '#93C5FD'],
+  auroraAlpha: [0.45, 0.35, 0.4, 0.4],
 };
 
-export type Theme = typeof dark;
 
 export function useTheme(): Theme {
   const system = useColorScheme();
@@ -97,4 +124,15 @@ export function shadow(t: Theme, level: 1 | 2 = 1) {
     shadowOffset: { width: 0, height: 4 * level },
     elevation: t.dark ? 0 : 2 * level,
   };
+}
+
+/** The see-through card surface used across the app. */
+export function glass(t: Theme, strong = false) {
+  return {
+    backgroundColor: strong ? t.glassStrong : t.glass,
+    borderWidth: 1,
+    borderColor: t.glassBorder,
+    borderTopColor: t.glassEdge,
+    boxShadow: t.glassShadow,
+  } as const;
 }

@@ -6,7 +6,8 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { TEMPLATES } from '../../lib/templates';
 import { cleanFrequency, frequencyLabel } from '../../lib/habits';
 import { useAppState } from '../../lib/store';
-import { FONTS, shadow, tint, useTheme } from '../../lib/theme';
+import { FONTS, glass, tint, useTheme } from '../../lib/theme';
+import { Backdrop, Sheen } from '../../components/Glass';
 import { Chip, SectionHeader, Txt } from '../../components/ui';
 
 export default function NewHabit() {
@@ -17,9 +18,12 @@ export default function NewHabit() {
   const g = TEMPLATES[group];
 
   return (
+    <View style={{ flex: 1 }}>
+    <Backdrop calm />
     <ScrollView contentContainerStyle={{ paddingHorizontal: 18, paddingTop: 6, gap: 10, paddingBottom: 48 }}>
       <Pressable onPress={() => router.replace('/habit/edit')} style={({ pressed }) => [{ transform: [{ scale: pressed ? 0.985 : 1 }] }]}>
-        <LinearGradient colors={[t.heroFrom, t.heroTo]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.custom, shadow(t, 2)]}>
+        <LinearGradient colors={[t.heroFrom, t.heroTo]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.custom, glass(t), { boxShadow: t.dark ? '0px 14px 36px rgba(0,0,0,0.35)' : '0px 12px 30px rgba(6,49,58,0.25)' }]}>
+          <Sheen radius={26} />
           <View style={[styles.customIcon, { backgroundColor: 'rgba(245,180,10,0.18)' }]}>
             <Ionicons name="sparkles" size={26} color="#F5B40A" />
           </View>
@@ -49,8 +53,9 @@ export default function NewHabit() {
           <Pressable
             key={item.name}
             onPress={() => router.replace({ pathname: '/habit/edit', params: { template: `${group}:${i}` } })}
-            style={({ pressed }) => [styles.item, shadow(t), { backgroundColor: t.card, borderColor: t.border, transform: [{ scale: pressed ? 0.985 : 1 }] }]}
+            style={({ pressed }) => [styles.item, glass(t), { transform: [{ scale: pressed ? 0.985 : 1 }] }]}
           >
+            <Sheen radius={22} />
             <View style={[styles.icon, { backgroundColor: tint(color, t.dark ? 0.24 : 0.17, t.card) }]}>
               <Text style={{ fontSize: 24 }}>{item.emoji}</Text>
             </View>
@@ -69,6 +74,7 @@ export default function NewHabit() {
         );
       })}
     </ScrollView>
+    </View>
   );
 }
 

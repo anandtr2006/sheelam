@@ -8,7 +8,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Frequency, HabitKind } from '../../lib/types';
 import { actions, useHabit } from '../../lib/store';
 import { CATEGORIES, TEMPLATES } from '../../lib/templates';
-import { FONTS, HABIT_COLORS, shadow, tint, useTheme } from '../../lib/theme';
+import { FONTS, HABIT_COLORS, glass, shadow, tint, useTheme } from '../../lib/theme';
+import { Backdrop, Sheen } from '../../components/Glass';
 import { formatTime, WEEKDAY_SHORT } from '../../lib/dates';
 import { askPermission } from '../../lib/reminders';
 import { Button, Card, Chip, Divider, Field, SectionHeader, ToggleRow, Txt } from '../../components/ui';
@@ -123,6 +124,7 @@ export default function EditHabit() {
 
   return (
     <View style={{ flex: 1 }}>
+      <Backdrop calm />
       <ScrollView contentContainerStyle={{ paddingHorizontal: 18, paddingTop: 6, paddingBottom: 120, gap: 10 }} keyboardShouldPersistTaps="handled">
         <View style={{ alignItems: 'center', gap: 8, marginBottom: 6 }}>
           <Pressable onPress={() => setPicking(true)} style={[styles.bigIcon, shadow(t, 2), { backgroundColor: tint(color, t.dark ? 0.3 : 0.2, t.card) }]}>
@@ -153,7 +155,7 @@ export default function EditHabit() {
             {([['check', 'Yes or no', 'checkmark-circle'], ['count', 'An amount', 'speedometer']] as const).map(([k, label, icon]) => {
               const on = kind === k;
               return (
-                <Pressable key={k} onPress={() => setKind(k)} style={[styles.segBtn, { backgroundColor: on ? tint(color, 0.2, t.card) : t.cardAlt, borderColor: on ? color : 'transparent' }]}>
+                <Pressable key={k} onPress={() => setKind(k)} style={[styles.segBtn, { backgroundColor: on ? color + '33' : t.glass, borderColor: on ? color : t.glassBorder }]}>
                   <Ionicons name={icon} size={22} color={on ? color : t.muted} />
                   <Text style={{ color: on ? t.text : t.muted, fontFamily: FONTS.bold, fontSize: 14 }}>{label}</Text>
                 </Pressable>
@@ -182,7 +184,7 @@ export default function EditHabit() {
                 const on = days.includes(d);
                 return (
                   <Pressable key={d} onPress={() => setDays(on ? days.filter((x) => x !== d) : [...days, d])}
-                    style={[styles.dayBtn, { backgroundColor: on ? color : t.cardAlt }]}>
+                    style={[styles.dayBtn, { backgroundColor: on ? color : t.glass, borderWidth: 1, borderColor: on ? color : t.glassBorder }]}>
                     <Text style={{ color: on ? '#fff' : t.muted, fontFamily: FONTS.bold, fontSize: 12.5 }}>{WEEKDAY_SHORT[d].slice(0, 2)}</Text>
                   </Pressable>
                 );
@@ -236,7 +238,8 @@ export default function EditHabit() {
         )}
       </ScrollView>
 
-      <View style={[styles.footer, { paddingBottom: insets.bottom + 14, backgroundColor: t.bg, borderTopColor: t.border }]}>
+      <View style={[styles.footer, { paddingBottom: insets.bottom + 14, backgroundColor: t.bar, borderTopColor: t.glassEdge }]}>
+        <Sheen radius={0} strength={0.6} />
         <Button title={existing ? 'Save changes' : 'Create habit'} icon={existing ? 'checkmark' : 'add'} onPress={save} />
       </View>
 

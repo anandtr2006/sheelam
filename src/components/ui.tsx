@@ -5,7 +5,8 @@ import {
   type TextInputProps, type TextProps, type ViewStyle, type StyleProp, type TextStyle,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { FONTS, shadow, tint, useTheme } from '../lib/theme';
+import { FONTS, glass, tint, useTheme } from '../lib/theme';
+import { Sheen } from './Glass';
 
 export type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
@@ -33,7 +34,8 @@ export function Txt({ variant = 'body', color, muted, style, ...rest }: TextProp
 export function Card({ children, style, padded = true }: { children: React.ReactNode; style?: StyleProp<ViewStyle>; padded?: boolean }) {
   const t = useTheme();
   return (
-    <View style={[styles.card, shadow(t), { backgroundColor: t.card, borderColor: t.border, padding: padded ? 18 : 0 }, style]}>
+    <View style={[styles.card, glass(t), { padding: padded ? 18 : 0 }, style]}>
+      <Sheen radius={24} />
       {children}
     </View>
   );
@@ -45,7 +47,7 @@ export function SectionHeader({ title, count, right }: { title: string; count?: 
     <View style={styles.section}>
       <Txt variant="label">{title}</Txt>
       {count !== undefined && (
-        <View style={[styles.countPill, { backgroundColor: t.cardAlt }]}>
+        <View style={[styles.countPill, glass(t, true), { boxShadow: 'none' }]}>
           <Txt variant="caption" style={{ fontFamily: FONTS.bold, fontSize: 11.5 }}>{count}</Txt>
         </View>
       )}
@@ -61,18 +63,24 @@ export function Button({ title, onPress, kind = 'primary', color, icon, disabled
 }) {
   const t = useTheme();
   const base = color ?? t.accent;
-  const bg = kind === 'primary' ? base : kind === 'secondary' ? tint(base, 0.16, t.card) : 'transparent';
+  const bg = kind === 'primary' ? base : kind === 'secondary' ? tint(base, 0.16, t.card) + 'CC' : 'transparent';
   const fg = kind === 'primary' ? (color ? '#fff' : t.onAccent) : kind === 'danger' ? t.danger : kind === 'secondary' ? base : t.muted;
   return (
     <Pressable
       onPress={onPress}
       disabled={disabled}
-      style={({ pressed }) => [styles.button, {
+      style={({ pressed }) => [styles.button, kind !== 'ghost' && kind !== 'danger' && {
+        borderWidth: 1,
+        borderColor: 'rgba(255,255,255,0.18)',
+        borderTopColor: 'rgba(255,255,255,0.55)',
+        boxShadow: kind === 'primary' ? `0px 8px 22px ${base}55` : 'none',
+      }, {
         backgroundColor: bg,
         opacity: disabled ? 0.4 : 1,
-        transform: [{ scale: pressed ? 0.98 : 1 }],
+        transform: [{ scale: pressed ? 0.97 : 1 }],
       }]}
     >
+      {kind === 'primary' && <Sheen radius={18} strength={0.8} />}
       {icon && <Ionicons name={icon} size={19} color={fg} />}
       <Text style={[styles.buttonText, { color: fg }]}>{title}</Text>
     </Pressable>
@@ -85,11 +93,12 @@ export function IconButton({ icon, onPress, size = 44 }: { icon: IconName; onPre
     <Pressable
       onPress={onPress}
       hitSlop={6}
-      style={({ pressed }) => [{
+      style={({ pressed }) => [glass(t, true), {
         width: size, height: size, borderRadius: size / 2, alignItems: 'center', justifyContent: 'center',
-        backgroundColor: t.card, borderWidth: StyleSheet.hairlineWidth, borderColor: t.border, opacity: pressed ? 0.7 : 1,
-      }, shadow(t)]}
+        opacity: pressed ? 0.7 : 1, transform: [{ scale: pressed ? 0.94 : 1 }],
+      }]}
     >
+      <Sheen radius={size / 2} />
       <Ionicons name={icon} size={20} color={t.text} />
     </Pressable>
   );
@@ -104,8 +113,8 @@ export function Chip({ label, selected, onPress, color, icon }: {
   return (
     <Pressable
       onPress={onPress}
-      style={({ pressed }) => [styles.chip, {
-        backgroundColor: selected ? c : t.cardAlt,
+      style={({ pressed }) => [styles.chip, glass(t, selected), { boxShadow: 'none' }, {
+        backgroundColor: selected ? c : t.glass,
         transform: [{ scale: pressed ? 0.97 : 1 }],
       }]}
     >
@@ -124,7 +133,7 @@ export function Field(props: TextInputProps & { label?: string }) {
       <TextInput
         placeholderTextColor={t.faint}
         selectionColor={t.accent}
-        style={[styles.input, { color: t.text, backgroundColor: t.cardAlt, fontFamily: FONTS.medium }, style]}
+        style={[styles.input, glass(t), { boxShadow: 'none', color: t.text, fontFamily: FONTS.medium }, style]}
         {...rest}
       />
     </View>
@@ -191,7 +200,8 @@ export function ToggleRow({ title, subtitle, icon, iconColor, value, onChange }:
 export function StatTile({ icon, label, value, color, sub }: { icon: IconName; label: string; value: string; color: string; sub?: string }) {
   const t = useTheme();
   return (
-    <View style={[styles.statTile, shadow(t), { backgroundColor: t.card, borderColor: t.border }]}>
+    <View style={[styles.statTile, glass(t)]}>
+      <Sheen radius={22} />
       <IconTile icon={icon} color={color} size={34} />
       <Txt variant="number" style={{ marginTop: 12 }}>{value}</Txt>
       <Txt variant="caption">{label}</Txt>
@@ -201,7 +211,7 @@ export function StatTile({ icon, label, value, color, sub }: { icon: IconName; l
 }
 
 const styles = StyleSheet.create({
-  card: { borderRadius: 24, borderWidth: StyleSheet.hairlineWidth },
+  card: { borderRadius: 24 },
   section: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 14, marginBottom: 2, paddingHorizontal: 4 },
   countPill: { borderRadius: 999, paddingHorizontal: 8, paddingVertical: 1 },
   button: { flexDirection: 'row', gap: 8, borderRadius: 18, paddingVertical: 16, paddingHorizontal: 20, alignItems: 'center', justifyContent: 'center' },
@@ -209,5 +219,5 @@ const styles = StyleSheet.create({
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 999, paddingVertical: 9, paddingHorizontal: 15 },
   input: { borderRadius: 16, paddingHorizontal: 16, paddingVertical: 14, fontSize: 16 },
   row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 11, gap: 12 },
-  statTile: { flex: 1, borderRadius: 22, padding: 16, borderWidth: StyleSheet.hairlineWidth },
+  statTile: { flex: 1, borderRadius: 22, padding: 16 },
 });

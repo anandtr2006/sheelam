@@ -5,6 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { EMOJI_GROUPS, firstEmoji } from '../lib/templates';
 import { FONTS, tint, useTheme } from '../lib/theme';
 import { Chip, Txt } from './ui';
+import { Sheen } from './Glass';
 
 export function EmojiPicker({ value, color, onPick, onClose }: {
   value: string; color: string; onPick: (e: string) => void; onClose: () => void;
@@ -29,7 +30,8 @@ export function EmojiPicker({ value, color, onPick, onClose }: {
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
       <Pressable style={styles.backdrop} onPress={onClose} />
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <View style={[styles.sheet, { backgroundColor: t.card }]}>
+        <View style={[styles.sheet, { backgroundColor: t.sheet, borderWidth: 1, borderColor: t.glassBorder, borderTopColor: t.glassEdge }]}>
+          <Sheen radius={30} strength={0.7} />
           <View style={[styles.handle, { backgroundColor: t.empty }]} />
           <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 12 }}>
             <Txt variant="title" style={{ flex: 1 }}>Choose an icon</Txt>

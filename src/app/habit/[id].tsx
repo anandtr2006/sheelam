@@ -11,6 +11,7 @@ import {
 } from '../../lib/habits';
 import { formatTime, today } from '../../lib/dates';
 import { FONTS, shadow, tint, useTheme } from '../../lib/theme';
+import { Backdrop } from '../../components/Glass';
 import { Bars, Heatmap, MonthCalendar, habitHeatValue, monthLabel } from '../../components/Charts';
 import { DaySheet, dayLabel } from '../../components/DaySheet';
 import { ProgressRing } from '../../components/ProgressRing';
@@ -58,9 +59,11 @@ export default function HabitDetail() {
   ];
 
   return (
+    <View style={{ flex: 1 }}>
+    <Backdrop />
     <ScrollView contentContainerStyle={{ paddingBottom: 48 }} showsVerticalScrollIndicator={false}>
       <LinearGradient
-        colors={[tint(habit.color, t.dark ? 0.32 : 0.3, t.bg), t.bg]}
+        colors={[habit.color + (t.dark ? '40' : '38'), habit.color + '00']}
         style={{ paddingTop: insets.top + 64, paddingHorizontal: 18, paddingBottom: 8, alignItems: 'center', gap: 10 }}
       >
         <View style={[styles.bigIcon, shadow(t, 2), { backgroundColor: tint(habit.color, t.dark ? 0.3 : 0.2, t.card) }]}>
@@ -151,6 +154,7 @@ export default function HabitDetail() {
 
       {sheetDay && <DaySheet habitId={habit.id} day={sheetDay} onClose={() => setSheetDay(undefined)} />}
     </ScrollView>
+    </View>
   );
 }
 

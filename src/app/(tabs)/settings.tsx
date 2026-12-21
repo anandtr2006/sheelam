@@ -14,10 +14,12 @@ import { currentVersion } from '../../lib/updater';
 import { useTheme } from '../../lib/theme';
 import { openUpdateDialog, runUpdateCheck, useUpdateStatus } from '../../components/UpdatePrompt';
 import { Card, Chip, Divider, Field, Row, SectionHeader, ToggleRow, Txt } from '../../components/ui';
+import { useTabBarSpace } from '../../components/Glass';
 
 export default function SettingsScreen() {
   const t = useTheme();
   const insets = useSafeAreaInsets();
+  const barSpace = useTabBarSpace();
   const { settings, habits } = useAppState();
   const update = useUpdateStatus();
   const [notif, setNotif] = useState<boolean | null>(null);
@@ -85,7 +87,7 @@ export default function SettingsScreen() {
   const active = habits.filter((h) => !h.archived).length;
 
   return (
-    <ScrollView contentContainerStyle={{ paddingHorizontal: 18, paddingTop: insets.top + 14, paddingBottom: 40, gap: 10 }} keyboardShouldPersistTaps="handled">
+    <ScrollView contentContainerStyle={{ paddingHorizontal: 18, paddingTop: insets.top + 14, paddingBottom: barSpace + 24, gap: 10 }} keyboardShouldPersistTaps="handled">
       <Txt variant="display" style={{ marginBottom: 6 }}>Settings</Txt>
 
       <Card style={{ gap: 6 }}>
