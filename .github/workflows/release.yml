@@ -1,10 +1,13 @@
 name: Release APK
 
-# Push a tag like v0.2.0 to build a signed APK and publish it as a GitHub
-# Release. Installed copies of Sheelam find it and offer the update.
+# Releases follow the version in package.json. When main gets a version that
+# has no release yet, this builds a signed APK, creates the vX.Y.Z tag and
+# publishes a GitHub Release. Installed copies of Sheelam find it and offer
+# the update. Pushing a vX.Y.Z tag by hand works too.
 # "Run workflow" by hand builds an APK you can download from the run page.
 on:
   push:
+    branches: [main]
     tags: ['v*']
   workflow_dispatch:
 
@@ -16,9 +19,47 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+      build: ${{ steps.plan.outputs.build }}
+      publish: ${{ steps.plan.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: plan
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            V="${GITHUB_REF_NAME#v}"
+          else
+            V="$(node -p "require('./package.json').version")"
+          fi
+          if ! [[ "$V" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Versions must look like 1.2.3 (got $V)"; exit 1
+          fi
+          BUILD=true
+          PUBLISH=false
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            PUBLISH=true
+          elif [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            if git ls-remote --exit-code --tags origin "refs/tags/v$V" >/dev/null; then
+              echo "v$V is already released. Bump the version in package.json to release again."
+              BUILD=false
+            else
+              PUBLISH=true
+            fi
+          fi
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          echo "build=$BUILD" >> "$GITHUB_OUTPUT"
+          echo "publish=$PUBLISH" >> "$GITHUB_OUTPUT"
+
   apk:
+    needs: plan
+    if: needs.plan.outputs.build == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    env:
+      APP_VERSION: ${{ needs.plan.outputs.version }}
     steps:
       - uses: actions/checkout@v4
 
@@ -39,25 +80,13 @@ jobs:
       - name: Check
         run: npm run typecheck && npm test
 
-      - name: Work out the version
-        id: version
-        run: |
-          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
-            V="${GITHUB_REF_NAME#v}"
-          else
-            V="$(node -p "require('./package.json').version")"
-          fi
-          if ! [[ "$V" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error::Tags must look like v1.2.3 (got $V)"; exit 1
-          fi
-          echo "version=$V" >> "$GITHUB_OUTPUT"
-
       - name: Restore the signing key
         env:
           KEYSTORE_BASE64: ${{ secrets.SHEELAM_KEYSTORE_BASE64 }}
+          PUBLISH: ${{ needs.plan.outputs.publish }}
         run: |
           if [ -z "$KEYSTORE_BASE64" ]; then
-            if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            if [[ "$PUBLISH" == true ]]; then
               echo "::error::Add the SHEELAM_KEYSTORE_BASE64, SHEELAM_KEYSTORE_PASSWORD, SHEELAM_KEY_ALIAS and SHEELAM_KEY_PASSWORD secrets before releasing (see README)."
               exit 1
             fi
@@ -68,14 +97,11 @@ jobs:
           echo "SHEELAM_KEYSTORE=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
 
       - name: Generate the Android project
-        env:
-          APP_VERSION: ${{ steps.version.outputs.version }}
         run: npx expo prebuild --platform android --clean --no-install
 
       - name: Build the APK
         working-directory: android
         env:
-          APP_VERSION: ${{ steps.version.outputs.version }}
           SHEELAM_KEYSTORE_PASSWORD: ${{ secrets.SHEELAM_KEYSTORE_PASSWORD }}
           SHEELAM_KEY_ALIAS: ${{ secrets.SHEELAM_KEY_ALIAS }}
           SHEELAM_KEY_PASSWORD: ${{ secrets.SHEELAM_KEY_PASSWORD }}
@@ -84,7 +110,7 @@ jobs:
       - name: Name the APK
         id: apk
         run: |
-          OUT="Sheelam-v${{ steps.version.outputs.version }}.apk"
+          OUT="Sheelam-v${APP_VERSION}.apk"
           cp android/app/build/outputs/apk/release/app-release.apk "$OUT"
           echo "file=$OUT" >> "$GITHUB_OUTPUT"
 
@@ -94,8 +120,11 @@ jobs:
           path: ${{ steps.apk.outputs.file }}
 
       - name: Publish the release
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: needs.plan.outputs.publish == 'true'
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: v${{ needs.plan.outputs.version }}
+          target_commitish: ${{ github.sha }}
+          name: Sheelam v${{ needs.plan.outputs.version }}
           files: ${{ steps.apk.outputs.file }}
           generate_release_notes: true

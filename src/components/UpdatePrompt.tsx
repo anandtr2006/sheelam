@@ -3,7 +3,8 @@ import React, { useEffect, useSyncExternalStore } from 'react';
 import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { checkForUpdate, downloadAndInstall, formatSize, type UpdateInfo } from '../lib/updater';
 import { actions, getState } from '../lib/store';
-import { useTheme } from '../lib/theme';
+import { FONTS, useTheme } from '../lib/theme';
+import { Ionicons } from '@expo/vector-icons';
 import { Button } from './ui';
 
 type Status =
@@ -74,8 +75,12 @@ export function UpdateBanner() {
   if (s.kind !== 'available' || s.info.version === skipped) return null;
   return (
     <Pressable onPress={openUpdateDialog} style={[styles.banner, { backgroundColor: t.accent }]}>
-      <Text style={{ color: '#fff', fontWeight: '800' }}>✨ Sheelam {s.info.version} is ready</Text>
-      <Text style={{ color: '#fff', opacity: 0.85 }}>Tap to see what's new and update</Text>
+      <Ionicons name="sparkles" size={22} color={t.onAccent} />
+      <View style={{ flex: 1 }}>
+        <Text style={{ color: t.onAccent, fontFamily: FONTS.heavy, fontSize: 15 }}>Sheelam {s.info.version} is ready</Text>
+        <Text style={{ color: t.onAccent, opacity: 0.8, fontFamily: FONTS.regular, fontSize: 13 }}>Tap to see what’s new and update</Text>
+      </View>
+      <Ionicons name="chevron-forward" size={18} color={t.onAccent} />
     </Pressable>
   );
 }
@@ -91,10 +96,10 @@ export function UpdateDialog() {
     <Modal visible transparent animationType="fade" onRequestClose={close}>
       <View style={styles.backdrop}>
         <View style={[styles.dialog, { backgroundColor: t.card, borderColor: t.border }]}>
-          <Text style={{ color: t.text, fontSize: 22, fontWeight: '800' }}>Update to {info.version}</Text>
-          <Text style={{ color: t.muted, marginBottom: 12 }}>{formatSize(info.size)} · your habits stay as they are</Text>
+          <Text style={{ color: t.text, fontSize: 22, fontFamily: FONTS.heavy }}>Update to {info.version}</Text>
+          <Text style={{ color: t.muted, marginBottom: 12, fontFamily: FONTS.regular }}>{formatSize(info.size)} · your habits stay as they are</Text>
           <ScrollView style={{ maxHeight: 260 }}>
-            <Text style={{ color: t.text, lineHeight: 21 }}>{info.notes || 'Improvements and fixes.'}</Text>
+            <Text style={{ color: t.text, lineHeight: 21, fontFamily: FONTS.regular }}>{info.notes || 'Improvements and fixes.'}</Text>
           </ScrollView>
           {s.kind === 'downloading' && (
             <View style={{ marginTop: 16 }}>
@@ -132,9 +137,9 @@ export function UpdateDialog() {
 }
 
 const styles = StyleSheet.create({
-  banner: { borderRadius: 18, padding: 14, gap: 2 },
+  banner: { flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 20, padding: 14 },
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', padding: 24 },
-  dialog: { borderRadius: 24, padding: 22, borderWidth: StyleSheet.hairlineWidth },
+  dialog: { borderRadius: 28, padding: 22, borderWidth: StyleSheet.hairlineWidth },
   bar: { height: 8, borderRadius: 4, overflow: 'hidden' },
   fill: { height: 8, borderRadius: 4 },
 });

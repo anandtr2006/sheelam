@@ -1,13 +1,16 @@
 // Bottom sheet for one habit on one day: amount, done, rest day and a note.
 import React, { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import type { DayKey } from '../lib/types';
 import { actions, useHabit } from '../lib/store';
 import { fromKey, today, WEEKDAY_SHORT, MONTHS } from '../lib/dates';
 import { goal, isDone, isSkipped } from '../lib/habits';
-import { useTheme } from '../lib/theme';
-import { Button, Chip, ToggleRow } from './ui';
+import { FONTS, tint, useTheme } from '../lib/theme';
+import { Button, Chip, ToggleRow, Txt } from './ui';
+import { ProgressRing } from './ProgressRing';
+import { formatAmount } from './HabitRow';
 
 export function dayLabel(key: DayKey): string {
   if (key === today()) return 'Today';
@@ -51,69 +54,80 @@ export function DaySheet({ habitId, day, onClose }: { habitId?: string; day: Day
     <Modal visible transparent animationType="slide" onRequestClose={close}>
       <Pressable style={styles.backdrop} onPress={close} />
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <View style={[styles.sheet, { backgroundColor: t.card, borderColor: t.border }]}>
-          <View style={[styles.handle, { backgroundColor: t.border }]} />
-          <Text style={{ color: t.muted, fontWeight: '600' }}>{dayLabel(day)}</Text>
-          <Text style={{ color: t.text, fontSize: 22, fontWeight: '800', marginBottom: 12 }}>
-            {habit.emoji} {habit.name}
-          </Text>
+        <View style={[styles.sheet, { backgroundColor: t.card }]}>
+          <View style={[styles.handle, { backgroundColor: t.empty }]} />
+          <View style={styles.head}>
+            <View style={[styles.icon, { backgroundColor: tint(habit.color, t.dark ? 0.24 : 0.17, t.card) }]}>
+              <Text style={{ fontSize: 26 }}>{habit.emoji}</Text>
+            </View>
+            <View style={{ flex: 1 }}>
+              <Txt variant="label" color={habit.color}>{dayLabel(day)}</Txt>
+              <Txt variant="title" numberOfLines={1}>{habit.name}</Txt>
+            </View>
+          </View>
 
           {habit.kind === 'count' ? (
-            <View style={{ gap: 12 }}>
+            <View style={{ gap: 16, alignItems: 'center', marginVertical: 8 }}>
               <View style={styles.stepper}>
                 <Pressable onPress={() => set(value - 1)} style={[styles.round, { backgroundColor: t.cardAlt }]}>
-                  <Text style={[styles.roundText, { color: t.text }]}>−</Text>
+                  <Ionicons name="remove" size={26} color={t.text} />
                 </Pressable>
-                <View style={{ alignItems: 'center', flex: 1 }}>
+                <ProgressRing size={132} stroke={10} progress={Math.min(1, value / goal(habit))} color={habit.color} track={tint(habit.color, 0.18, t.card)}>
                   <TextInput
                     value={text}
                     onChangeText={setText}
                     onEndEditing={() => set(Number(text.replace(',', '.')) || 0)}
                     keyboardType="decimal-pad"
                     selectTextOnFocus
-                    style={{ color: habit.color, fontSize: 40, fontWeight: '800', textAlign: 'center', minWidth: 120 }}
+                    style={{ color: t.text, fontFamily: FONTS.heavy, fontSize: 34, textAlign: 'center', minWidth: 90, padding: 0 }}
                   />
-                  <Text style={{ color: t.muted }}>of {habit.target} {habit.unit}</Text>
-                </View>
+                  <Txt variant="caption">of {formatAmount(habit.target)} {habit.unit}</Txt>
+                </ProgressRing>
                 <Pressable onPress={() => set(value + 1)} style={[styles.round, { backgroundColor: habit.color }]}>
-                  <Text style={[styles.roundText, { color: '#fff' }]}>+</Text>
+                  <Ionicons name="add" size={26} color="#fff" />
                 </Pressable>
               </View>
               <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
                 {[...new Set(steps)].filter((s) => s > 0).map((s) => (
-                  <Chip key={s} label={`+${s}`} selected={false} onPress={() => set(value + s)} />
+                  <Chip key={s} label={`+${formatAmount(s)}`} selected={false} onPress={() => set(value + s)} />
                 ))}
-                <Chip label="Fill" selected={done} color={habit.color} onPress={() => set(habit.target)} />
+                <Chip icon="checkmark" label="Complete" selected={done} color={habit.color} onPress={() => set(habit.target)} />
               </View>
             </View>
           ) : (
-            <Button
-              title={done ? '✓ Done' : 'Mark as done'}
-              color={habit.color}
-              kind={done ? 'primary' : 'ghost'}
-              onPress={() => {
-                actions.toggle(habit.id, day);
-                if (!done) Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-              }}
-            />
+            <View style={{ marginVertical: 8 }}>
+              <Button
+                title={done ? 'Done' : 'Mark as done'}
+                icon={done ? 'checkmark-circle' : 'ellipse-outline'}
+                color={habit.color}
+                kind={done ? 'primary' : 'secondary'}
+                onPress={() => {
+                  actions.toggle(habit.id, day);
+                  if (!done) Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+                }}
+              />
+            </View>
           )}
 
           <ToggleRow
+            icon="cafe"
+            iconColor="#A78BFA"
             title="Rest day"
-            subtitle="Skip today without breaking your streak"
+            subtitle="Skip without breaking your streak"
             value={skipped}
             onChange={(v) => actions.setSkipped(habit.id, day, v)}
           />
           <TextInput
             value={note}
             onChangeText={setNote}
-            placeholder="Add a note (how did it go?)"
-            placeholderTextColor={t.muted}
+            placeholder="Add a note. How did it go?"
+            placeholderTextColor={t.faint}
+            selectionColor={t.accent}
             multiline
-            style={[styles.note, { color: t.text, backgroundColor: t.cardAlt, borderColor: t.border }]}
+            style={[styles.note, { color: t.text, backgroundColor: t.cardAlt, fontFamily: FONTS.medium }]}
           />
-          <View style={{ height: 12 }} />
-          <Button title="Close" kind="ghost" onPress={close} />
+          <View style={{ height: 14 }} />
+          <Button title="Done" kind="secondary" onPress={close} />
         </View>
       </KeyboardAvoidingView>
     </Modal>
@@ -121,11 +135,12 @@ export function DaySheet({ habitId, day, onClose }: { habitId?: string; day: Day
 }
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)' },
-  sheet: { borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 20, paddingBottom: 32, borderWidth: StyleSheet.hairlineWidth, gap: 4 },
-  handle: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, marginBottom: 12 },
-  stepper: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  round: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center' },
-  roundText: { fontSize: 28, fontWeight: '700', marginTop: -2 },
-  note: { borderRadius: 12, borderWidth: 1, padding: 12, minHeight: 70, textAlignVertical: 'top', fontSize: 15 },
+  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)' },
+  sheet: { borderTopLeftRadius: 30, borderTopRightRadius: 30, padding: 20, paddingBottom: 34, gap: 4 },
+  handle: { alignSelf: 'center', width: 42, height: 5, borderRadius: 3, marginBottom: 14 },
+  head: { flexDirection: 'row', alignItems: 'center', gap: 14, marginBottom: 6 },
+  icon: { width: 52, height: 52, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  stepper: { flexDirection: 'row', alignItems: 'center', gap: 18 },
+  round: { width: 54, height: 54, borderRadius: 27, alignItems: 'center', justifyContent: 'center' },
+  note: { borderRadius: 16, padding: 14, minHeight: 76, textAlignVertical: 'top', fontSize: 15 },
 });

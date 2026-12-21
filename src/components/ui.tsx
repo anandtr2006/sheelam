@@ -1,48 +1,116 @@
-// Small shared building blocks so every screen looks the same.
+// Shared building blocks so every screen speaks the same visual language.
 import React from 'react';
-import { Pressable, StyleSheet, Switch, Text, TextInput, View, type TextInputProps, type ViewStyle } from 'react-native';
-import { useTheme } from '../lib/theme';
+import {
+  Pressable, StyleSheet, Switch, Text, TextInput, View,
+  type TextInputProps, type TextProps, type ViewStyle, type StyleProp, type TextStyle,
+} from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { FONTS, shadow, tint, useTheme } from '../lib/theme';
 
-export function Card({ children, style }: { children: React.ReactNode; style?: ViewStyle }) {
-  const t = useTheme();
-  return <View style={[styles.card, { backgroundColor: t.card, borderColor: t.border }, style]}>{children}</View>;
-}
+export type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
-export function SectionTitle({ children }: { children: React.ReactNode }) {
-  const t = useTheme();
-  return <Text style={[styles.section, { color: t.muted }]}>{children}</Text>;
-}
+type Variant = 'display' | 'title' | 'heading' | 'body' | 'bodyBold' | 'caption' | 'label' | 'number';
 
-export function Button({ title, onPress, kind = 'primary', color, disabled }: {
-  title: string; onPress: () => void; kind?: 'primary' | 'ghost' | 'danger'; color?: string; disabled?: boolean;
+const VARIANTS: Record<Variant, TextStyle> = {
+  display: { fontFamily: FONTS.heavy, fontSize: 30, lineHeight: 36, letterSpacing: -0.6 },
+  title: { fontFamily: FONTS.heavy, fontSize: 22, lineHeight: 28, letterSpacing: -0.3 },
+  heading: { fontFamily: FONTS.bold, fontSize: 16.5, lineHeight: 22 },
+  body: { fontFamily: FONTS.regular, fontSize: 15, lineHeight: 21 },
+  bodyBold: { fontFamily: FONTS.medium, fontSize: 15, lineHeight: 21 },
+  caption: { fontFamily: FONTS.regular, fontSize: 13, lineHeight: 18 },
+  label: { fontFamily: FONTS.bold, fontSize: 11.5, lineHeight: 16, letterSpacing: 1.1, textTransform: 'uppercase' },
+  number: { fontFamily: FONTS.heavy, fontSize: 24, lineHeight: 30, letterSpacing: -0.5 },
+};
+
+export function Txt({ variant = 'body', color, muted, style, ...rest }: TextProps & {
+  variant?: Variant; color?: string; muted?: boolean;
 }) {
   const t = useTheme();
-  const bg = kind === 'primary' ? color ?? t.accent : 'transparent';
-  const fg = kind === 'primary' ? '#fff' : kind === 'danger' ? t.danger : color ?? t.accent;
+  const c = color ?? (muted || variant === 'caption' || variant === 'label' ? t.muted : t.text);
+  return <Text {...rest} style={[VARIANTS[variant], { color: c }, style]} />;
+}
+
+export function Card({ children, style, padded = true }: { children: React.ReactNode; style?: StyleProp<ViewStyle>; padded?: boolean }) {
+  const t = useTheme();
+  return (
+    <View style={[styles.card, shadow(t), { backgroundColor: t.card, borderColor: t.border, padding: padded ? 18 : 0 }, style]}>
+      {children}
+    </View>
+  );
+}
+
+export function SectionHeader({ title, count, right }: { title: string; count?: number; right?: React.ReactNode }) {
+  const t = useTheme();
+  return (
+    <View style={styles.section}>
+      <Txt variant="label">{title}</Txt>
+      {count !== undefined && (
+        <View style={[styles.countPill, { backgroundColor: t.cardAlt }]}>
+          <Txt variant="caption" style={{ fontFamily: FONTS.bold, fontSize: 11.5 }}>{count}</Txt>
+        </View>
+      )}
+      <View style={{ flex: 1 }} />
+      {right}
+    </View>
+  );
+}
+
+export function Button({ title, onPress, kind = 'primary', color, icon, disabled }: {
+  title: string; onPress: () => void; kind?: 'primary' | 'secondary' | 'ghost' | 'danger';
+  color?: string; icon?: IconName; disabled?: boolean;
+}) {
+  const t = useTheme();
+  const base = color ?? t.accent;
+  const bg = kind === 'primary' ? base : kind === 'secondary' ? tint(base, 0.16, t.card) : 'transparent';
+  const fg = kind === 'primary' ? (color ? '#fff' : t.onAccent) : kind === 'danger' ? t.danger : kind === 'secondary' ? base : t.muted;
   return (
     <Pressable
       onPress={onPress}
       disabled={disabled}
       style={({ pressed }) => [styles.button, {
         backgroundColor: bg,
-        borderColor: kind === 'primary' ? bg : kind === 'danger' ? t.danger : t.border,
-        opacity: disabled ? 0.4 : pressed ? 0.75 : 1,
+        opacity: disabled ? 0.4 : 1,
+        transform: [{ scale: pressed ? 0.98 : 1 }],
       }]}
     >
+      {icon && <Ionicons name={icon} size={19} color={fg} />}
       <Text style={[styles.buttonText, { color: fg }]}>{title}</Text>
     </Pressable>
   );
 }
 
-export function Chip({ label, selected, onPress, color }: { label: string; selected: boolean; onPress: () => void; color?: string }) {
+export function IconButton({ icon, onPress, size = 44 }: { icon: IconName; onPress: () => void; size?: number }) {
   const t = useTheme();
-  const c = color ?? t.accent;
   return (
     <Pressable
       onPress={onPress}
-      style={[styles.chip, { borderColor: selected ? c : t.border, backgroundColor: selected ? c : 'transparent' }]}
+      hitSlop={6}
+      style={({ pressed }) => [{
+        width: size, height: size, borderRadius: size / 2, alignItems: 'center', justifyContent: 'center',
+        backgroundColor: t.card, borderWidth: StyleSheet.hairlineWidth, borderColor: t.border, opacity: pressed ? 0.7 : 1,
+      }, shadow(t)]}
     >
-      <Text style={{ color: selected ? '#fff' : t.text, fontWeight: '600' }}>{label}</Text>
+      <Ionicons name={icon} size={20} color={t.text} />
+    </Pressable>
+  );
+}
+
+export function Chip({ label, selected, onPress, color, icon }: {
+  label: string; selected: boolean; onPress: () => void; color?: string; icon?: IconName;
+}) {
+  const t = useTheme();
+  const c = color ?? t.accent;
+  const fg = selected ? (color ? '#fff' : t.onAccent) : t.text;
+  return (
+    <Pressable
+      onPress={onPress}
+      style={({ pressed }) => [styles.chip, {
+        backgroundColor: selected ? c : t.cardAlt,
+        transform: [{ scale: pressed ? 0.97 : 1 }],
+      }]}
+    >
+      {icon && <Ionicons name={icon} size={15} color={fg} />}
+      <Text style={{ color: fg, fontFamily: FONTS.medium, fontSize: 14 }}>{label}</Text>
     </Pressable>
   );
 }
@@ -51,62 +119,95 @@ export function Field(props: TextInputProps & { label?: string }) {
   const t = useTheme();
   const { label, style, ...rest } = props;
   return (
-    <View style={{ gap: 6 }}>
-      {label ? <Text style={{ color: t.muted, fontSize: 13, fontWeight: '600' }}>{label}</Text> : null}
+    <View style={{ gap: 8 }}>
+      {label ? <Txt variant="label">{label}</Txt> : null}
       <TextInput
-        placeholderTextColor={t.muted}
-        style={[styles.input, { color: t.text, backgroundColor: t.cardAlt, borderColor: t.border }, style]}
+        placeholderTextColor={t.faint}
+        selectionColor={t.accent}
+        style={[styles.input, { color: t.text, backgroundColor: t.cardAlt, fontFamily: FONTS.medium }, style]}
         {...rest}
       />
     </View>
   );
 }
 
-export function Row({ title, subtitle, right, onPress }: {
-  title: string; subtitle?: string; right?: React.ReactNode; onPress?: () => void;
+/** A tinted square with an icon, used at the start of rows. */
+export function IconTile({ icon, color, size = 36 }: { icon: IconName; color: string; size?: number }) {
+  const t = useTheme();
+  return (
+    <View style={{ width: size, height: size, borderRadius: size * 0.32, backgroundColor: tint(color, t.dark ? 0.22 : 0.16, t.card), alignItems: 'center', justifyContent: 'center' }}>
+      <Ionicons name={icon} size={size * 0.52} color={color} />
+    </View>
+  );
+}
+
+export function Row({ title, subtitle, icon, iconColor, right, onPress, chevron }: {
+  title: string; subtitle?: string; icon?: IconName; iconColor?: string; right?: React.ReactNode;
+  onPress?: () => void; chevron?: boolean;
 }) {
   const t = useTheme();
   return (
-    <Pressable onPress={onPress} disabled={!onPress} style={({ pressed }) => [styles.row, { opacity: pressed ? 0.7 : 1 }]}>
+    <Pressable onPress={onPress} disabled={!onPress} style={({ pressed }) => [styles.row, { opacity: pressed ? 0.6 : 1 }]}>
+      {icon && <IconTile icon={icon} color={iconColor ?? t.accent} />}
       <View style={{ flex: 1 }}>
-        <Text style={{ color: t.text, fontSize: 16, fontWeight: '500' }}>{title}</Text>
-        {subtitle ? <Text style={{ color: t.muted, fontSize: 13, marginTop: 2 }}>{subtitle}</Text> : null}
+        <Txt variant="bodyBold">{title}</Txt>
+        {subtitle ? <Txt variant="caption" style={{ marginTop: 1 }}>{subtitle}</Txt> : null}
       </View>
       {right}
+      {chevron && <Ionicons name="chevron-forward" size={18} color={t.faint} />}
     </Pressable>
   );
 }
 
-export function ToggleRow({ title, subtitle, value, onChange }: {
-  title: string; subtitle?: string; value: boolean; onChange: (v: boolean) => void;
+export function Divider() {
+  const t = useTheme();
+  return <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: t.border, marginLeft: 48 }} />;
+}
+
+export function ToggleRow({ title, subtitle, icon, iconColor, value, onChange }: {
+  title: string; subtitle?: string; icon?: IconName; iconColor?: string; value: boolean; onChange: (v: boolean) => void;
 }) {
   const t = useTheme();
   return (
     <Row
       title={title}
       subtitle={subtitle}
+      icon={icon}
+      iconColor={iconColor}
       onPress={() => onChange(!value)}
-      right={<Switch value={value} onValueChange={onChange} trackColor={{ true: t.accent, false: t.border }} thumbColor="#fff" />}
+      right={(
+        <Switch
+          value={value}
+          onValueChange={onChange}
+          trackColor={{ true: iconColor ?? t.accent, false: t.empty }}
+          thumbColor="#fff"
+        />
+      )}
     />
   );
 }
 
-export function Stat({ label, value, color }: { label: string; value: string; color?: string }) {
+/** A number with a label and an icon, for stat grids. */
+export function StatTile({ icon, label, value, color, sub }: { icon: IconName; label: string; value: string; color: string; sub?: string }) {
   const t = useTheme();
   return (
-    <View style={{ flex: 1, alignItems: 'center', paddingVertical: 4 }}>
-      <Text style={{ color: color ?? t.text, fontSize: 22, fontWeight: '800' }}>{value}</Text>
-      <Text style={{ color: t.muted, fontSize: 12, marginTop: 2, textAlign: 'center' }}>{label}</Text>
+    <View style={[styles.statTile, shadow(t), { backgroundColor: t.card, borderColor: t.border }]}>
+      <IconTile icon={icon} color={color} size={34} />
+      <Txt variant="number" style={{ marginTop: 12 }}>{value}</Txt>
+      <Txt variant="caption">{label}</Txt>
+      {sub ? <Txt variant="caption" color={t.faint} style={{ fontSize: 12 }}>{sub}</Txt> : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { borderRadius: 20, borderWidth: StyleSheet.hairlineWidth, padding: 16 },
-  section: { fontSize: 13, fontWeight: '700', letterSpacing: 0.6, textTransform: 'uppercase', marginTop: 8, marginBottom: 8, marginLeft: 4 },
-  button: { borderRadius: 14, paddingVertical: 14, paddingHorizontal: 18, alignItems: 'center', borderWidth: 1 },
-  buttonText: { fontSize: 16, fontWeight: '700' },
-  chip: { borderRadius: 999, paddingVertical: 8, paddingHorizontal: 14, borderWidth: 1 },
-  input: { borderRadius: 12, borderWidth: 1, paddingHorizontal: 14, paddingVertical: 12, fontSize: 16 },
-  row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12, gap: 12 },
+  card: { borderRadius: 24, borderWidth: StyleSheet.hairlineWidth },
+  section: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 14, marginBottom: 2, paddingHorizontal: 4 },
+  countPill: { borderRadius: 999, paddingHorizontal: 8, paddingVertical: 1 },
+  button: { flexDirection: 'row', gap: 8, borderRadius: 18, paddingVertical: 16, paddingHorizontal: 20, alignItems: 'center', justifyContent: 'center' },
+  buttonText: { fontSize: 16, fontFamily: FONTS.bold },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 999, paddingVertical: 9, paddingHorizontal: 15 },
+  input: { borderRadius: 16, paddingHorizontal: 16, paddingVertical: 14, fontSize: 16 },
+  row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 11, gap: 12 },
+  statTile: { flex: 1, borderRadius: 22, padding: 16, borderWidth: StyleSheet.hairlineWidth },
 });

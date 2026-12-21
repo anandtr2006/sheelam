@@ -17,7 +17,9 @@ const config: ExpoConfig = {
   icon: './assets/icon.png',
   userInterfaceStyle: 'automatic',
   backgroundColor: '#0E0E14',
-  platforms: ['android'],
+  // 'web' is only for the design preview (PREVIEW_WEB=1 npx expo export -p web).
+  platforms: process.env.PREVIEW_WEB ? ['android', 'web'] : ['android'],
+  web: { output: 'single' },
   android: {
     package: 'com.anandtr2006.sheelam',
     versionCode,

@@ -158,3 +158,15 @@ test('parseBackup cleans data and rejects junk', () => {
   assert.equal(s.settings.weekStart, 0);
   assert.equal(s.settings.nudgeTime, '21:00');
 });
+
+test('firstEmoji keeps one whole emoji typed from the keyboard', async () => {
+  const { firstEmoji } = await import('../src/lib/templates.ts');
+  assert.equal(firstEmoji('📚'), '📚');
+  assert.equal(firstEmoji('📚📖'), '📚');
+  assert.equal(firstEmoji('👨‍👩‍👧 family'), '👨‍👩‍👧');
+  assert.equal(firstEmoji('👍🏽'), '👍🏽');
+  assert.equal(firstEmoji('🇮🇳'), '🇮🇳');
+  assert.equal(firstEmoji('✍️'), '✍️');
+  assert.equal(firstEmoji('abc'), null);
+  assert.equal(firstEmoji(''), null);
+});
