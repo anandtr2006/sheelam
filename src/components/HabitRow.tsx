@@ -1,16 +1,19 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import type { DayKey, Habit } from '../lib/types';
 import { actions, useAppState } from '../lib/store';
-import { currentStreak, isDone, isSkipped, progress, weekCount } from '../lib/habits';
-import { useTheme, tint } from '../lib/theme';
-import { ProgressRing } from './ProgressRing';
+import { currentStreak, frequencyLabel, isDone, isSkipped, progress, weekCount } from '../lib/habits';
+import { FONTS, shadow, tint, useTheme } from '../lib/theme';
 import { today } from '../lib/dates';
+import { CheckButton } from './CheckButton';
+import { Txt } from './ui';
 
-function formatAmount(n: number): string {
-  return n >= 10000 ? `${(n / 1000).toFixed(n % 1000 === 0 ? 0 : 1)}k` : String(n);
+export function formatAmount(n: number): string {
+  if (n >= 10000) return `${(n / 1000).toFixed(n % 1000 === 0 ? 0 : 1)}k`;
+  return String(Math.round(n * 100) / 100);
 }
 
 export function HabitRow({ habit, day, onOpenDay }: { habit: Habit; day: DayKey; onOpenDay: (id: string) => void }) {
@@ -20,57 +23,75 @@ export function HabitRow({ habit, day, onOpenDay }: { habit: Habit; day: DayKey;
   const skipped = isSkipped(habit, day);
   const p = progress(habit, day);
   const streak = currentStreak(habit, day <= today() ? day : today(), settings.weekStart);
+  const value = skipped ? 0 : habit.log[day]?.value ?? 0;
 
-  const parts: string[] = [];
-  if (habit.kind === 'count') parts.push(`${formatAmount(skipped ? 0 : habit.log[day]?.value ?? 0)} / ${formatAmount(habit.target)} ${habit.unit}`);
-  if (habit.frequency.type === 'perWeek') parts.push(`${weekCount(habit, day, settings.weekStart)} of ${habit.frequency.times} this week`);
-  if (streak.count > 0) parts.push(`🔥 ${streak.count}${streak.unit === 'week' ? 'w' : 'd'}`);
-  if (skipped) parts.push('Rest day');
+  let detail: string;
+  if (skipped) detail = 'Rest day';
+  else if (habit.kind === 'count') detail = `${formatAmount(value)} / ${formatAmount(habit.target)} ${habit.unit}`;
+  else if (habit.frequency.type === 'perWeek') detail = `${weekCount(habit, day, settings.weekStart)} of ${habit.frequency.times} this week`;
+  else detail = frequencyLabel(habit.frequency);
 
   const onCheck = () => {
     if (habit.kind === 'count' && !done && habit.target > 20) return onOpenDay(habit.id);
     if (habit.kind === 'count' && !done) actions.increment(habit.id, day, 1);
     else actions.toggle(habit.id, day);
-    const finishing = !done && (habit.kind === 'check' || (habit.log[day]?.value ?? 0) + 1 >= habit.target);
+    const finishing = !done && (habit.kind === 'check' || value + 1 >= habit.target);
     if (finishing) Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     else Haptics.selectionAsync();
   };
+
+  const label = habit.kind === 'count' && !done && value > 0 && habit.target <= 99 ? `${formatAmount(value)}/${habit.target}` : undefined;
 
   return (
     <Pressable
       onPress={() => router.push(`/habit/${habit.id}`)}
       onLongPress={() => onOpenDay(habit.id)}
-      style={({ pressed }) => [styles.row, {
-        backgroundColor: done ? tint(habit.color, 0.14, t.card) : t.card,
-        borderColor: done ? tint(habit.color, 0.4, t.card) : t.border,
-        opacity: pressed ? 0.85 : skipped ? 0.6 : 1,
+      style={({ pressed }) => [styles.row, shadow(t), {
+        backgroundColor: done ? tint(habit.color, t.dark ? 0.13 : 0.09, t.card) : t.card,
+        borderColor: done ? tint(habit.color, 0.35, t.card) : t.border,
+        transform: [{ scale: pressed ? 0.985 : 1 }],
+        opacity: skipped ? 0.65 : 1,
       }]}
     >
-      <View style={[styles.icon, { backgroundColor: tint(habit.color, 0.2, t.card) }]}>
-        <Text style={{ fontSize: 24 }}>{habit.emoji}</Text>
+      <View style={[styles.icon, { backgroundColor: tint(habit.color, t.dark ? 0.24 : 0.17, t.card) }]}>
+        <Text style={{ fontSize: 25 }}>{habit.emoji}</Text>
       </View>
-      <View style={{ flex: 1 }}>
-        <Text numberOfLines={1} style={[styles.name, { color: t.text, textDecorationLine: done ? 'line-through' : 'none' }]}>
-          {habit.name}
-        </Text>
-        {parts.length > 0 && <Text numberOfLines={1} style={{ color: t.muted, fontSize: 13, marginTop: 2 }}>{parts.join('  ·  ')}</Text>}
-      </View>
-      <Pressable onPress={onCheck} onLongPress={() => onOpenDay(habit.id)} hitSlop={10}>
-        <ProgressRing size={46} stroke={4} progress={p} color={habit.color} track={t.empty}>
-          <View style={[styles.check, { backgroundColor: done ? habit.color : 'transparent' }]}>
-            <Text style={{ color: done ? '#fff' : t.muted, fontSize: done ? 20 : 13, fontWeight: '800' }}>
-              {done ? '✓' : habit.kind === 'count' ? `${Math.round(p * 100)}%` : skipped ? '–' : ''}
-            </Text>
+      <View style={{ flex: 1, gap: 3 }}>
+        <Txt variant="heading" numberOfLines={1}>{habit.name}</Txt>
+        <View style={styles.meta}>
+          <Txt variant="caption" numberOfLines={1} style={{ flexShrink: 1 }}>{detail}</Txt>
+          {streak.count > 0 && (
+            <View style={[styles.streak, { backgroundColor: tint('#FF8A4C', t.dark ? 0.2 : 0.14, t.card) }]}>
+              <Ionicons name="flame" size={12} color="#FF8A4C" />
+              <Text style={{ color: '#FF8A4C', fontFamily: FONTS.bold, fontSize: 12 }}>
+                {streak.count}{streak.unit === 'week' ? 'w' : ''}
+              </Text>
+            </View>
+          )}
+        </View>
+        {habit.kind === 'count' && !skipped && (
+          <View style={[styles.bar, { backgroundColor: tint(habit.color, 0.18, t.card) }]}>
+            <View style={{ width: `${Math.round(p * 100)}%`, height: '100%', borderRadius: 3, backgroundColor: habit.color }} />
           </View>
-        </ProgressRing>
-      </Pressable>
+        )}
+      </View>
+      <CheckButton
+        color={habit.color}
+        progress={p}
+        done={done}
+        skipped={skipped}
+        label={label}
+        onPress={onCheck}
+        onLongPress={() => onOpenDay(habit.id)}
+      />
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14, borderRadius: 20, borderWidth: StyleSheet.hairlineWidth },
-  icon: { width: 48, height: 48, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
-  name: { fontSize: 17, fontWeight: '700' },
-  check: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 14, paddingLeft: 14, paddingRight: 16, borderRadius: 24, borderWidth: StyleSheet.hairlineWidth },
+  icon: { width: 52, height: 52, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  meta: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  streak: { flexDirection: 'row', alignItems: 'center', gap: 3, borderRadius: 999, paddingHorizontal: 7, paddingVertical: 2 },
+  bar: { height: 5, borderRadius: 3, overflow: 'hidden', marginTop: 4, marginRight: 6 },
 });

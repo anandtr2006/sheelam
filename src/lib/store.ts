@@ -6,6 +6,8 @@ import { emptyState } from './habits';
 import { loadState, saveState } from './storage';
 import { today } from './dates';
 import { syncReminders } from './reminders';
+import { Platform } from 'react-native';
+import { demoState } from './demo';
 
 let state: AppState = emptyState();
 let loaded = false;
@@ -32,6 +34,13 @@ function set(next: AppState, opts: { reminders?: boolean } = {}) {
 /** Load from disk. Also called when the app returns to the foreground, to pick
  *  up check-ins made from a notification while the app was closed. */
 export async function hydrate(): Promise<void> {
+  const search = Platform.OS === 'web' && typeof window !== 'undefined' ? window.location.search : '';
+  if (search.includes('demo')) {
+    if (!loaded) state = demoState(search.includes('light') ? 'light' : 'dark');
+    loaded = true;
+    emit();
+    return;
+  }
   state = await loadState();
   loaded = true;
   emit();

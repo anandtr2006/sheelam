@@ -47,6 +47,8 @@ export interface Habit {
 }
 
 export interface Settings {
+  /** Used in the greeting on the Today screen. */
+  name?: string;
   /** 0 = week starts on Sunday, 1 = Monday. */
   weekStart: 0 | 1;
   /** Time of the evening nudge for habits still not done, "HH:MM". */

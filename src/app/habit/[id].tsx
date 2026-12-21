@@ -1,29 +1,33 @@
 import React, { useLayoutEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router, useLocalSearchParams, useNavigation } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { actions, useAppState, useHabit } from '../../lib/store';
 import {
   bestStreak, completionRate, completionsByMonth, currentStreak, frequencyLabel, strength, streakLabel, totalCompletions,
 } from '../../lib/habits';
 import { formatTime, today } from '../../lib/dates';
-import { tint, useTheme } from '../../lib/theme';
-import { Heatmap, MonthBars, MonthCalendar } from '../../components/Charts';
+import { FONTS, shadow, tint, useTheme } from '../../lib/theme';
+import { Bars, Heatmap, MonthCalendar, habitHeatValue, monthLabel } from '../../components/Charts';
 import { DaySheet, dayLabel } from '../../components/DaySheet';
 import { ProgressRing } from '../../components/ProgressRing';
-import { Button, Card, SectionTitle, Stat } from '../../components/ui';
+import { Button, Card, IconButton, SectionHeader, StatTile, Txt } from '../../components/ui';
 
 function strengthWord(s: number): string {
   if (s >= 85) return 'Rock solid';
   if (s >= 65) return 'Strong';
   if (s >= 40) return 'Building';
-  if (s >= 15) return 'Fragile';
-  return 'Just starting';
+  if (s >= 15) return 'Taking root';
+  return 'Just planted';
 }
 
 export default function HabitDetail() {
   const t = useTheme();
   const nav = useNavigation();
+  const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
   const habit = useHabit(id);
   const { settings } = useAppState();
@@ -31,16 +35,12 @@ export default function HabitDetail() {
 
   useLayoutEffect(() => {
     nav.setOptions({
-      headerRight: () => (
-        <Pressable onPress={() => router.push({ pathname: '/habit/edit', params: { id } })} hitSlop={10}>
-          <Text style={{ color: t.accent, fontSize: 16, fontWeight: '700' }}>Edit</Text>
-        </Pressable>
-      ),
+      headerRight: () => <IconButton icon="create-outline" size={40} onPress={() => router.push({ pathname: '/habit/edit', params: { id } })} />,
     });
-  }, [nav, id, t.accent]);
+  }, [nav, id, t]);
 
   if (!habit) {
-    return <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: t.muted }}>This habit no longer exists.</Text></View>;
+    return <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><Txt muted>This habit no longer exists.</Txt></View>;
   }
 
   const todayKey = today();
@@ -50,88 +50,104 @@ export default function HabitDetail() {
   const s = strength(habit, todayKey, ws);
   const rate = completionRate(habit, todayKey, ws, 30);
   const notes = Object.entries(habit.log).filter(([, e]) => e.note).sort(([a], [b]) => (a < b ? 1 : -1)).slice(0, 10);
+  const months = completionsByMonth(habit, todayKey, 6).map((m) => ({ label: monthLabel(m.month), value: m.count }));
+  const chips = [
+    { icon: 'repeat' as const, text: frequencyLabel(habit.frequency) },
+    ...(habit.kind === 'count' ? [{ icon: 'flag' as const, text: `${habit.target} ${habit.unit} a day` }] : []),
+    ...habit.reminders.map((r) => ({ icon: 'notifications' as const, text: formatTime(r) })),
+  ];
 
   return (
-    <ScrollView contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 48 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-        <View style={[styles.icon, { backgroundColor: tint(habit.color, 0.22, t.bg) }]}>
-          <Text style={{ fontSize: 34 }}>{habit.emoji}</Text>
+    <ScrollView contentContainerStyle={{ paddingBottom: 48 }} showsVerticalScrollIndicator={false}>
+      <LinearGradient
+        colors={[tint(habit.color, t.dark ? 0.32 : 0.3, t.bg), t.bg]}
+        style={{ paddingTop: insets.top + 64, paddingHorizontal: 18, paddingBottom: 8, alignItems: 'center', gap: 10 }}
+      >
+        <View style={[styles.bigIcon, shadow(t, 2), { backgroundColor: tint(habit.color, t.dark ? 0.3 : 0.2, t.card) }]}>
+          <Text style={{ fontSize: 46 }}>{habit.emoji}</Text>
         </View>
-        <View style={{ flex: 1 }}>
-          <Text style={{ color: t.text, fontSize: 24, fontWeight: '800' }}>{habit.name}</Text>
-          <Text style={{ color: t.muted }}>
-            {frequencyLabel(habit.frequency)}
-            {habit.kind === 'count' ? ` · ${habit.target} ${habit.unit}` : ''}
-            {habit.reminders.length ? ` · 🔔 ${habit.reminders.map(formatTime).join(', ')}` : ''}
-          </Text>
+        <Txt variant="title" style={{ textAlign: 'center', fontSize: 26, lineHeight: 32 }}>{habit.name}</Txt>
+        <View style={styles.chips}>
+          {chips.map((c) => (
+            <View key={c.text} style={[styles.chip, { backgroundColor: t.dark ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.7)' }]}>
+              <Ionicons name={c.icon} size={13} color={habit.color} />
+              <Text style={{ color: t.text, fontFamily: FONTS.medium, fontSize: 12.5 }}>{c.text}</Text>
+            </View>
+          ))}
         </View>
-      </View>
-      {habit.motivation ? (
-        <Text style={{ color: t.text, fontStyle: 'italic', paddingHorizontal: 4 }}>“{habit.motivation}”</Text>
-      ) : null}
-      {habit.archived && (
-        <Card style={{ gap: 8 }}>
-          <Text style={{ color: t.text }}>This habit is archived. It's hidden from Today and sends no reminders.</Text>
-          <Button title="Bring it back" color={habit.color} onPress={() => actions.setArchived(habit.id, false)} />
-        </Card>
-      )}
+        {habit.motivation ? (
+          <Txt muted style={{ textAlign: 'center', fontStyle: 'italic', paddingHorizontal: 16 }}>“{habit.motivation}”</Txt>
+        ) : null}
+      </LinearGradient>
 
-      <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
-        <ProgressRing size={84} stroke={8} progress={s / 100} color={habit.color} track={t.empty}>
-          <Text style={{ color: t.text, fontSize: 20, fontWeight: '800' }}>{s}%</Text>
-        </ProgressRing>
-        <View style={{ flex: 1 }}>
-          <Text style={{ color: t.muted, fontSize: 13, fontWeight: '600' }}>HABIT STRENGTH</Text>
-          <Text style={{ color: t.text, fontSize: 20, fontWeight: '800' }}>{strengthWord(s)}</Text>
-          <Text style={{ color: t.muted, fontSize: 13 }}>Grows with consistency and survives the odd missed day.</Text>
-        </View>
-      </Card>
-
-      <Card style={{ flexDirection: 'row' }}>
-        <Stat label="Current streak" value={streakLabel(cur)} color={cur.count > 0 ? habit.color : undefined} />
-        <Stat label="Best streak" value={streakLabel(best)} />
-      </Card>
-      <Card style={{ flexDirection: 'row' }}>
-        <Stat label="Last 30 days" value={rate === null ? '–' : `${Math.round(rate * 100)}%`} />
-        <Stat label="Times done" value={String(totalCompletions(habit))} />
-      </Card>
-
-      <SectionTitle>Calendar</SectionTitle>
-      <Card>
-        <MonthCalendar
-          habit={habit}
-          weekStart={ws}
-          onTap={(k) => {
-            if (habit.kind === 'count') return setSheetDay(k);
-            actions.toggle(habit.id, k);
-            Haptics.selectionAsync();
-          }}
-          onLongPress={setSheetDay}
-        />
-        <Text style={{ color: t.muted, fontSize: 12, textAlign: 'center', marginTop: 8 }}>
-          Tap a day to tick it · long-press for amount, rest day or a note
-        </Text>
-      </Card>
-
-      <SectionTitle>Last 18 weeks</SectionTitle>
-      <Card><Heatmap habit={habit} weekStart={ws} /></Card>
-
-      <SectionTitle>Per month</SectionTitle>
-      <Card><MonthBars data={completionsByMonth(habit, todayKey, 6)} color={habit.color} /></Card>
-
-      {notes.length > 0 && (
-        <>
-          <SectionTitle>Notes</SectionTitle>
-          <Card style={{ gap: 12 }}>
-            {notes.map(([k, e]) => (
-              <Pressable key={k} onPress={() => setSheetDay(k)}>
-                <Text style={{ color: t.muted, fontSize: 12, fontWeight: '700' }}>{dayLabel(k)}</Text>
-                <Text style={{ color: t.text }}>{e.note}</Text>
-              </Pressable>
-            ))}
+      <View style={{ paddingHorizontal: 18, gap: 12 }}>
+        {habit.archived && (
+          <Card style={{ gap: 10 }}>
+            <Txt>This habit is archived. It’s hidden from Today and sends no reminders.</Txt>
+            <Button title="Bring it back" kind="secondary" color={habit.color} icon="refresh" onPress={() => actions.setArchived(habit.id, false)} />
           </Card>
-        </>
-      )}
+        )}
+
+        <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 18 }}>
+          <ProgressRing size={88} stroke={9} progress={s / 100} color={habit.color} track={tint(habit.color, 0.18, t.card)}>
+            <Text style={{ color: t.text, fontFamily: FONTS.heavy, fontSize: 21 }}>{s}%</Text>
+          </ProgressRing>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Txt variant="label">Habit strength</Txt>
+            <Txt variant="title">{strengthWord(s)}</Txt>
+            <Txt variant="caption">Grows with consistency and forgives the odd missed day.</Txt>
+          </View>
+        </Card>
+
+        <View style={styles.grid}>
+          <StatTile icon="flame" color="#FF8A4C" value={streakLabel(cur)} label="Current streak" />
+          <StatTile icon="trophy" color={t.accent} value={streakLabel(best)} label="Best streak" />
+        </View>
+        <View style={styles.grid}>
+          <StatTile icon="pie-chart" color="#38BDF8" value={rate === null ? '–' : `${Math.round(rate * 100)}%`} label="Last 30 days" />
+          <StatTile icon="checkmark-done" color={t.leaf} value={String(totalCompletions(habit))} label="Times done" />
+        </View>
+
+        <SectionHeader title="Calendar" />
+        <Card>
+          <MonthCalendar
+            habit={habit}
+            weekStart={ws}
+            onTap={(k) => {
+              if (habit.kind === 'count') return setSheetDay(k);
+              actions.toggle(habit.id, k);
+              Haptics.selectionAsync();
+            }}
+            onLongPress={setSheetDay}
+          />
+          <Txt variant="caption" color={t.faint} style={{ textAlign: 'center', marginTop: 10 }}>
+            Tap a day to tick it · hold for amount, rest day or a note
+          </Txt>
+        </Card>
+
+        <SectionHeader title="Last 17 weeks" />
+        <Card><Heatmap value={habitHeatValue(habit)} color={habit.color} weekStart={ws} weeks={17} /></Card>
+
+        <SectionHeader title="Per month" />
+        <Card><Bars data={months} color={habit.color} highlightLast /></Card>
+
+        {notes.length > 0 && (
+          <>
+            <SectionHeader title="Notes" count={notes.length} />
+            <Card style={{ gap: 14 }}>
+              {notes.map(([k, e]) => (
+                <Pressable key={k} onPress={() => setSheetDay(k)} style={{ flexDirection: 'row', gap: 12 }}>
+                  <View style={{ width: 3, borderRadius: 2, backgroundColor: habit.color }} />
+                  <View style={{ flex: 1 }}>
+                    <Txt variant="label">{dayLabel(k)}</Txt>
+                    <Txt>{e.note}</Txt>
+                  </View>
+                </Pressable>
+              ))}
+            </Card>
+          </>
+        )}
+      </View>
 
       {sheetDay && <DaySheet habitId={habit.id} day={sheetDay} onClose={() => setSheetDay(undefined)} />}
     </ScrollView>
@@ -139,5 +155,8 @@ export default function HabitDetail() {
 }
 
 const styles = StyleSheet.create({
-  icon: { width: 64, height: 64, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  bigIcon: { width: 96, height: 96, borderRadius: 32, alignItems: 'center', justifyContent: 'center' },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6 },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 5, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 },
+  grid: { flexDirection: 'row', gap: 12 },
 });

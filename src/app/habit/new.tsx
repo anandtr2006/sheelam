@@ -1,11 +1,13 @@
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { TEMPLATES } from '../../lib/templates';
-import { frequencyLabel, cleanFrequency } from '../../lib/habits';
+import { cleanFrequency, frequencyLabel } from '../../lib/habits';
 import { useAppState } from '../../lib/store';
-import { tint, useTheme } from '../../lib/theme';
-import { Chip, SectionTitle } from '../../components/ui';
+import { FONTS, shadow, tint, useTheme } from '../../lib/theme';
+import { Chip, SectionHeader, Txt } from '../../components/ui';
 
 export default function NewHabit() {
   const t = useTheme();
@@ -15,23 +17,24 @@ export default function NewHabit() {
   const g = TEMPLATES[group];
 
   return (
-    <ScrollView contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 48 }}>
-      <Pressable
-        onPress={() => router.replace('/habit/edit')}
-        style={({ pressed }) => [styles.custom, { backgroundColor: t.accent, opacity: pressed ? 0.85 : 1 }]}
-      >
-        <Text style={{ fontSize: 30 }}>✏️</Text>
-        <View style={{ flex: 1 }}>
-          <Text style={{ color: '#fff', fontSize: 18, fontWeight: '800' }}>Create your own</Text>
-          <Text style={{ color: '#fff', opacity: 0.85 }}>Any habit, any schedule, any goal</Text>
-        </View>
-        <Text style={{ color: '#fff', fontSize: 24 }}>›</Text>
+    <ScrollView contentContainerStyle={{ paddingHorizontal: 18, paddingTop: 6, gap: 10, paddingBottom: 48 }}>
+      <Pressable onPress={() => router.replace('/habit/edit')} style={({ pressed }) => [{ transform: [{ scale: pressed ? 0.985 : 1 }] }]}>
+        <LinearGradient colors={[t.heroFrom, t.heroTo]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.custom, shadow(t, 2)]}>
+          <View style={[styles.customIcon, { backgroundColor: 'rgba(245,180,10,0.18)' }]}>
+            <Ionicons name="sparkles" size={26} color="#F5B40A" />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={{ color: '#fff', fontFamily: FONTS.heavy, fontSize: 18 }}>Create your own</Text>
+            <Text style={{ color: 'rgba(255,255,255,0.7)', fontFamily: FONTS.regular, fontSize: 13.5 }}>Any habit, any icon, any schedule</Text>
+          </View>
+          <Ionicons name="arrow-forward" size={22} color="#F5B40A" />
+        </LinearGradient>
       </Pressable>
 
-      <SectionTitle>Or start from an idea</SectionTitle>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+      <SectionHeader title="Or start from an idea" />
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingBottom: 4 }}>
         {TEMPLATES.map((tg, i) => (
-          <Chip key={tg.category} label={`${tg.emoji} ${tg.category}`} selected={i === group} onPress={() => setGroup(i)} />
+          <Chip key={tg.category} label={`${tg.emoji}  ${tg.category}`} selected={i === group} onPress={() => setGroup(i)} />
         ))}
       </ScrollView>
 
@@ -41,22 +44,27 @@ export default function NewHabit() {
         const details = [
           frequencyLabel(cleanFrequency(item.frequency)),
           item.kind === 'count' ? `${item.target} ${item.unit}` : null,
-          item.reminders?.length ? `🔔 ${item.reminders.length}` : null,
         ].filter(Boolean).join(' · ');
         return (
           <Pressable
             key={item.name}
             onPress={() => router.replace({ pathname: '/habit/edit', params: { template: `${group}:${i}` } })}
-            style={({ pressed }) => [styles.item, { backgroundColor: t.card, borderColor: t.border, opacity: pressed ? 0.8 : 1 }]}
+            style={({ pressed }) => [styles.item, shadow(t), { backgroundColor: t.card, borderColor: t.border, transform: [{ scale: pressed ? 0.985 : 1 }] }]}
           >
-            <View style={[styles.icon, { backgroundColor: tint(color, 0.2, t.card) }]}>
-              <Text style={{ fontSize: 22 }}>{item.emoji}</Text>
+            <View style={[styles.icon, { backgroundColor: tint(color, t.dark ? 0.24 : 0.17, t.card) }]}>
+              <Text style={{ fontSize: 24 }}>{item.emoji}</Text>
             </View>
-            <View style={{ flex: 1 }}>
-              <Text style={{ color: t.text, fontSize: 16, fontWeight: '700' }}>{item.name}</Text>
-              <Text style={{ color: t.muted, fontSize: 13 }}>{details}</Text>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Txt variant="heading">{item.name}</Txt>
+              <Txt variant="caption">{details}{item.reminders?.length ? '  ·  🔔' : ''}</Txt>
             </View>
-            <Text style={{ color: added ? t.muted : color, fontWeight: '700' }}>{added ? 'Added' : 'Add'}</Text>
+            {added ? (
+              <Txt variant="caption" color={t.faint}>Added</Txt>
+            ) : (
+              <View style={[styles.add, { backgroundColor: tint(color, 0.2, t.card) }]}>
+                <Ionicons name="add" size={20} color={color} />
+              </View>
+            )}
           </Pressable>
         );
       })}
@@ -65,7 +73,9 @@ export default function NewHabit() {
 }
 
 const styles = StyleSheet.create({
-  custom: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 18, borderRadius: 22 },
-  item: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 18, borderWidth: StyleSheet.hairlineWidth },
-  icon: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  custom: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 18, borderRadius: 26 },
+  customIcon: { width: 50, height: 50, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
+  item: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14, borderRadius: 22, borderWidth: StyleSheet.hairlineWidth },
+  icon: { width: 48, height: 48, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  add: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
 });

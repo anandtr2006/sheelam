@@ -43,3 +43,4 @@ yarn-error.*
 # signing keys (never commit)
 *.keystore
 keystore.b64
+dist-preview/
