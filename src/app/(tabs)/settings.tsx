@@ -81,7 +81,7 @@ export default function SettingsScreen() {
     update.kind === 'checking' ? 'Checking…' :
     update.kind === 'none' ? 'You’re on the latest version' :
     update.kind === 'available' ? `Version ${update.info.version} is ready to install` :
-    update.kind === 'downloading' ? `Downloading… ${Math.round(update.progress * 100)}%` :
+    update.kind === 'downloading' ? (update.received === 0 ? 'Connecting…' : `Downloading… ${Math.round(update.progress * 100)}%`) :
     update.kind === 'error' ? `Couldn’t check: ${update.message}` : 'Tap to check now';
 
   const active = habits.filter((h) => !h.archived).length;

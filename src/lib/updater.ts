@@ -8,8 +8,7 @@
 import { Linking, Platform } from 'react-native';
 import Constants from 'expo-constants';
 import * as Application from 'expo-application';
-import * as IntentLauncher from 'expo-intent-launcher';
-import * as LegacyFS from 'expo-file-system/legacy';
+import BlobUtil from 'react-native-blob-util';
 import { isNewer } from './semver';
 import { cleanNotes } from './releaseNotes';
 
@@ -50,76 +49,95 @@ export async function checkForUpdate(): Promise<UpdateInfo | null> {
   };
 }
 
+export interface DownloadProgress {
+  /** 0…1 */
+  progress: number;
+  /** Bytes received so far; 0 while still connecting. */
+  received: number;
+  /** True once nothing has arrived for a while (the dialog then points to the browser). */
+  slow: boolean;
+}
+
+const APK_MIME = 'application/vnd.android.package-archive';
+
 /**
- * Download the APK (reporting 0…1 progress) and open Android's installer.
+ * Download the APK with Android's own DownloadManager; returns its path.
  *
- * Uses the long-standing download API, watches the file on disk as well as
- * the progress events, and gives up with a clear error if nothing arrives for
- * a while, so the dialog can offer a browser download instead of hanging.
+ * The system download service is what Android's own apps use: it starts at
+ * once, shows its progress in a notification, keeps going if Sheelam is put
+ * away, and retries by itself on a flaky connection. (Two in-app download
+ * APIs both sat at 0% on Anand's phone while the browser downloaded fine.)
  */
-export async function downloadAndInstall(info: UpdateInfo, onProgress: (p: number) => void): Promise<void> {
+export async function downloadApk(info: UpdateInfo, onProgress: (p: DownloadProgress) => void): Promise<string> {
   if (Platform.OS !== 'android') throw new Error('Updates install on Android only');
-  const dir = LegacyFS.cacheDirectory;
-  if (!dir) throw new Error('No space to download the update');
-  const uri = `${dir}sheelam-${info.version}.apk`;
-  await LegacyFS.deleteAsync(uri, { idempotent: true });
+  const fs = BlobUtil.fs;
+  const dir = fs.dirs.DownloadDir;
+  const path = `${dir}/Sheelam-${info.version}.apk`;
+
+  // Tidy older downloads; reuse this version's file if it is already complete.
+  try {
+    for (const f of await fs.ls(dir, { stats: true })) {
+      if (/^Sheelam-.*\.apk$/i.test(f.filename) && f.path !== path) await fs.unlink(f.path).catch(() => undefined);
+    }
+    if (await fs.exists(path)) {
+      const st = await fs.stat(path);
+      if (info.size > 0 && st.size === info.size) {
+        onProgress({ progress: 1, received: st.size, slow: false });
+        return path;
+      }
+      await fs.unlink(path).catch(() => undefined);
+    }
+  } catch {
+    // The folder may not exist yet; the download creates it.
+  }
 
   let received = 0;
-  let lastChange = Date.now();
-  const note = (bytes: number, total: number) => {
-    if (bytes > received) {
-      received = bytes;
-      lastChange = Date.now();
-    }
-    const all = total > 0 ? total : info.size;
-    if (all > 0) onProgress(Math.min(0.99, received / all));
-  };
+  let slow = false;
+  const started = Date.now();
+  let lastChange = started;
+  const report = () => onProgress({ progress: info.size > 0 ? Math.min(0.99, received / info.size) : 0, received, slow });
+  report();
+  const watch = setInterval(() => {
+    const isSlow = Date.now() - lastChange > SLOW_MS;
+    if (isSlow !== slow) { slow = isSlow; report(); }
+  }, 1000);
 
-  const task = LegacyFS.createDownloadResumable(info.url, uri, {}, (p) =>
-    note(p.totalBytesWritten, p.totalBytesExpectedToWrite),
-  );
+  const task = BlobUtil.config({
+    overwrite: true,
+    addAndroidDownloads: {
+      useDownloadManager: true,
+      notification: true,
+      title: `Sheelam ${info.version}`,
+      description: 'Downloading the update',
+      mime: APK_MIME,
+      path,
+    },
+  }).fetch('GET', info.url);
+  task.progress({ interval: 300 }, (bytes) => {
+    if (bytes > received) { received = bytes; lastChange = Date.now(); slow = false; report(); }
+  });
 
-  // Progress from the file itself, in case events don't reach us, plus a stall check.
-  let stalled = false;
-  const watch = setInterval(async () => {
-    try {
-      const stat = await LegacyFS.getInfoAsync(uri);
-      if (stat.exists && 'size' in stat) note(stat.size, info.size);
-    } catch {
-      // ignore: the file may not exist yet
-    }
-    if (Date.now() - lastChange > STALL_MS) {
-      stalled = true;
-      clearInterval(watch);
-      task.cancelAsync().catch(() => undefined);
-    }
-  }, 700);
-
-  let result: Awaited<ReturnType<typeof task.downloadAsync>>;
+  let file: string;
   try {
-    result = await task.downloadAsync();
+    const res = await task;
+    file = res.path() ?? path;
   } catch (e) {
-    throw new Error(stalled ? STALL_MESSAGE : `Download failed: ${(e as Error).message}`);
+    throw new Error(`Download failed: ${(e as Error).message}`);
   } finally {
     clearInterval(watch);
   }
-  if (stalled || !result) throw new Error(STALL_MESSAGE);
-  if (result.status < 200 || result.status >= 300) throw new Error(`Download failed (HTTP ${result.status})`);
-  const stat = await LegacyFS.getInfoAsync(result.uri);
-  if (!stat.exists || ('size' in stat && info.size > 0 && stat.size < info.size)) {
-    throw new Error('The download was incomplete. Please try again.');
-  }
-  onProgress(1);
-  const contentUri = await LegacyFS.getContentUriAsync(result.uri);
-  await IntentLauncher.startActivityAsync('android.intent.action.VIEW', {
-    data: contentUri,
-    type: 'application/vnd.android.package-archive',
-    flags: 1, // FLAG_GRANT_READ_URI_PERMISSION
-  });
+  const st = await fs.stat(file).catch(() => null);
+  if (!st || (info.size > 0 && st.size < info.size)) throw new Error('The download was incomplete. Please try again.');
+  onProgress({ progress: 1, received: st.size, slow: false });
+  return file;
 }
 
-const STALL_MS = 30_000;
-const STALL_MESSAGE = 'The download stopped. You can download it in your browser instead.';
+/** Hand a downloaded APK to Android's installer. Needs Sheelam on screen. */
+export async function openInstaller(file: string): Promise<void> {
+  await BlobUtil.android.actionViewIntent(file, APK_MIME);
+}
+
+const SLOW_MS = 20_000;
 
 /** Fallback: let the browser download the APK; tapping the finished download installs it. */
 export async function downloadInBrowser(info: UpdateInfo): Promise<void> {
