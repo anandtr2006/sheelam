@@ -55,3 +55,42 @@ export function bubbleSvg(opts: {
 export function ringSvg(size: number, progress: number, color: string, track: string): string {
   return bubbleSvg({ size, progress, color, track, fill: 'none', done: false });
 }
+
+const CHECK: IconNode = [['path', { d: 'M20 6 9 17l-5-5' }]];
+const SKIP: IconNode = [['path', { d: 'M5 12h14' }]];
+
+/** One check-in slot: an empty ring, a partly filled ring, or a filled circle with a tick. */
+export function slotSvg(opts: { size: number; fill: number; color: string; track: string; tick: string; skipped?: boolean }): string {
+  const { size, color, track, tick } = opts;
+  const c = size / 2;
+  const stroke = Math.max(2, size * 0.1);
+  const r = c - stroke / 2 - 0.5;
+  const parts: string[] = [];
+  if (opts.skipped) {
+    parts.push(`<circle cx="${c}" cy="${c}" r="${r + stroke / 2}" fill="${track}"/>`);
+    parts.push(iconGroup(SKIP, tick, size * 0.5, size * 0.25, size * 0.25));
+  } else if (opts.fill >= 1) {
+    parts.push(`<circle cx="${c}" cy="${c}" r="${r + stroke / 2}" fill="${color}"/>`);
+    parts.push(iconGroup(CHECK, tick, size * 0.56, size * 0.22, size * 0.22));
+  } else {
+    parts.push(`<circle cx="${c}" cy="${c}" r="${r}" fill="none" stroke="${track}" stroke-width="${stroke}"/>`);
+    if (opts.fill > 0) {
+      const circ = 2 * Math.PI * r;
+      parts.push(`<circle cx="${c}" cy="${c}" r="${r}" fill="none" stroke="${color}" stroke-width="${stroke}" stroke-linecap="round" stroke-dasharray="${(circ * opts.fill).toFixed(2)} ${circ.toFixed(2)}" transform="rotate(-90 ${c} ${c})"/>`);
+    }
+  }
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">${parts.join('')}</svg>`;
+}
+
+/** A small icon on its own, in the habit's colour. */
+export function iconSvg(node: IconNode, color: string, size: number): string {
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">${iconGroup(node, color, size, 0, 0)}</svg>`;
+}
+
+/** A thin progress bar with rounded ends, for habits with too many check-ins to show as slots. */
+export function barSvg(width: number, height: number, progress: number, color: string, track: string): string {
+  const p = Math.max(0, Math.min(1, progress));
+  const r = height / 2;
+  const w = p > 0 ? Math.max(height, width * p) : 0;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><rect width="${width}" height="${height}" rx="${r}" fill="${track}"/>${w ? `<rect width="${w.toFixed(1)}" height="${height}" rx="${r}" fill="${color}"/>` : ''}</svg>`;
+}

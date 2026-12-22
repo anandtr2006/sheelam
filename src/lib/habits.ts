@@ -622,3 +622,30 @@ export function widgetTap(habit: Habit, key: DayKey): Habit {
   const v = next.log[key]?.value ?? 0;
   return v > target ? setValue(habit, key, target, key) : next;
 }
+
+/** Today's check-in slots: one per check-in step (8 at 3 a go = 3 slots: 3, 6, 8). */
+export function slotsOf(habit: Habit, key: DayKey): { count: number; step: number; fills: number[] } {
+  const target = goal(habit, key);
+  const step = stepOf(habit);
+  const count = Math.max(1, Math.ceil(target / step - 1e-9));
+  const e = habit.log[key];
+  const value = e?.skipped ? 0 : e?.value ?? 0;
+  const fills = Array.from({ length: count }, (_, i) => {
+    const from = i * step;
+    const to = Math.min(target, (i + 1) * step);
+    return Math.max(0, Math.min(1, (value - from) / (to - from)));
+  });
+  return { count, step, fills };
+}
+
+/**
+ * A tap on check-in slot `i` in the widget: an empty slot fills everything up
+ * to it; tapping a filled slot empties it and the ones after it.
+ */
+export function tapSlot(habit: Habit, key: DayKey, i: number): Habit {
+  const target = goal(habit, key);
+  const { count, step, fills } = slotsOf(habit, key);
+  const slot = Math.max(0, Math.min(count - 1, i));
+  const value = fills[slot] >= 1 ? slot * step : Math.min(target, (slot + 1) * step);
+  return setValue(habit, key, value, key);
+}
