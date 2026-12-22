@@ -1,14 +1,15 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getState, useAppState } from '../../lib/store';
-import { addDays, fromKey, MONTHS, startOfWeek, today, WEEKDAY_SHORT } from '../../lib/dates';
+import { addDays, fromKey, MONTHS, startOfWeek, WEEKDAY_SHORT } from '../../lib/dates';
 import { daySummary, isDone, isSkipped, perfectDayStreak, showsOnDay } from '../../lib/habits';
 import { FONTS, glass, tint, useTheme } from '../../lib/theme';
 import { Sheen, useTabBarSpace } from '../../components/Glass';
+import { useToday } from '../../lib/useToday';
 import { askPermission, hasPermission, syncReminders } from '../../lib/reminders';
 import { HabitRow } from '../../components/HabitRow';
 import { DaySheet } from '../../components/DaySheet';
@@ -37,14 +38,18 @@ export default function Today() {
   const insets = useSafeAreaInsets();
   const barSpace = useTabBarSpace();
   const { habits, settings } = useAppState();
-  const todayKey = today();
+  const todayKey = useToday();
   const [day, setDay] = useState(todayKey);
+  const shownToday = useRef(todayKey);
   const [sheetFor, setSheetFor] = useState<string | undefined>();
   const [notifOk, setNotifOk] = useState(true);
 
   useEffect(() => {
-    if (day > todayKey) setDay(todayKey);
-  }, [day, todayKey]);
+    // At midnight, move from the day that just closed to the new day.
+    if (day > todayKey || day === shownToday.current) setDay(todayKey);
+    shownToday.current = todayKey;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [todayKey]);
 
   const wantsReminders = habits.some((h) => !h.archived && (h.reminders.length > 0 || h.nudge));
   useEffect(() => {
@@ -77,7 +82,7 @@ export default function Today() {
       ? 'Every habit checked off. Beautiful work.'
       : summary.done === 0
         ? (isToday ? 'Start with the easiest one.' : 'Nothing logged that day.')
-        : `${summary.total - summary.done} to go. Keep the momentum.`;
+        : isToday ? `${summary.total - summary.done} to go. Keep the momentum.` : `${summary.total - summary.done} missed. Today is a fresh start.`;
   }
   const quote = QUOTES[d.getDate() % QUOTES.length];
   const name = settings.name?.trim();
@@ -119,6 +124,17 @@ export default function Today() {
         </View>
 
         <UpdateBanner />
+
+        {!isToday && (
+          <Pressable onPress={() => setDay(todayKey)} style={[styles.notice, glass(t), { boxShadow: 'none' }]}>
+            <Ionicons name="lock-closed" size={20} color={t.muted} />
+            <View style={{ flex: 1 }}>
+              <Txt variant="bodyBold">This day is locked</Txt>
+              <Txt variant="caption">Days close at midnight. You can look back, but only today can be changed.</Txt>
+            </View>
+            <Txt variant="caption" color={t.accent} style={{ fontFamily: FONTS.bold }}>Today</Txt>
+          </Pressable>
+        )}
 
         {!notifOk && wantsReminders && (
           <Pressable
@@ -197,7 +213,7 @@ export default function Today() {
               </>
             )}
             <Txt variant="caption" color={t.faint} style={{ textAlign: 'center', marginTop: 10 }}>
-              Tap the circle to check in · hold a habit for amount, rest day or a note
+              {isToday ? 'Tap the circle to check in · hold a habit for amount, rest day or a note' : 'Past days are read-only'}
             </Txt>
           </>
         )}

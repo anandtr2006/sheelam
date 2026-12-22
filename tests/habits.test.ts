@@ -5,7 +5,7 @@ import { addDays, daysBetween, lastNDays, startOfWeek, toKey, fromKey } from '..
 import {
   bestStreak, completionRate, createHabit, currentStreak, daySummary, frequencyLabel,
   increment, isDone, needsAction, parseBackup, perfectDayStreak, setSkipped, showsOnDay,
-  strength, toggle, completionsByMonth, applyInput, splitOptions, stepLabel, stepOf,
+  strength, toggle, completionsByMonth, applyInput, splitOptions, stepLabel, stepOf, isLocked,
 } from '../src/lib/habits.ts';
 import type { Habit } from '../src/lib/types.ts';
 
@@ -194,4 +194,11 @@ test('check-in size: timed habits split into equal blocks', () => {
   assert.equal(stepOf(old as Habit), 10);
   const restored = parseBackup(JSON.parse(JSON.stringify({ version: 1, habits: [twoByFive], settings: {} })), TODAY);
   assert.equal(stepOf(restored.habits[0]), 5);
+});
+
+test('days lock at midnight: only today can be changed', () => {
+  assert.equal(isLocked(TODAY, TODAY), false);
+  assert.equal(isLocked('2026-12-20', TODAY), true); // yesterday
+  assert.equal(isLocked('2026-12-01', TODAY), true);
+  assert.equal(isLocked('2026-12-22', TODAY), true); // tomorrow
 });

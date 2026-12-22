@@ -111,6 +111,13 @@ export function createHabit(input: HabitInput, todayKey: DayKey, order = 0): Hab
   return applyInput(blank, input);
 }
 
+// ---------------------------------------------------------------- locking
+
+/** Days lock at midnight: only today can be logged, changed or noted. */
+export function isLocked(key: DayKey, todayKey: DayKey): boolean {
+  return key !== todayKey;
+}
+
 // ---------------------------------------------------------------- check-in size
 
 const TIME_UNITS = /^(s|secs?|seconds?|m|mins?|minutes?|h|hrs?|hours?)$/i;

@@ -5,7 +5,7 @@ import * as Notifications from 'expo-notifications';
 import type { AppState } from './types';
 import { planReminders } from './reminderPlan';
 import { loadState, saveState } from './storage';
-import { goal, isDone, setValue } from './habits';
+import { goal, isDone, isLocked, setValue } from './habits';
 import { today } from './dates';
 
 export const CHANNEL_ID = 'habit-reminders';
@@ -116,6 +116,8 @@ export async function handleAction(a: ActionPayload): Promise<boolean> {
   const day = typeof a.data.day === 'string' ? a.data.day : today();
   if (a.notificationId) await Notifications.dismissNotificationAsync(a.notificationId).catch(() => undefined);
   if (!habitId) return false;
+  // Past days are locked: a reminder tapped after midnight changes nothing.
+  if (isLocked(day, today())) return false;
 
   const state = await loadState();
   const habit = state.habits.find((h) => h.id === habitId);

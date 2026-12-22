@@ -5,7 +5,7 @@ import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import type { DayKey, Habit } from '../lib/types';
 import { actions, useAppState } from '../lib/store';
-import { currentStreak, frequencyLabel, isDone, isSkipped, progress, stepOf, weekCount } from '../lib/habits';
+import { currentStreak, frequencyLabel, isDone, isLocked, isSkipped, progress, stepOf, weekCount } from '../lib/habits';
 import { FONTS, glass, tint, useTheme } from '../lib/theme';
 import { Sheen } from './Glass';
 import { today } from '../lib/dates';
@@ -26,6 +26,7 @@ export function HabitRow({ habit, day, onOpenDay }: { habit: Habit; day: DayKey;
   const streak = currentStreak(habit, day <= today() ? day : today(), settings.weekStart);
   const value = skipped ? 0 : habit.log[day]?.value ?? 0;
   const step = stepOf(habit);
+  const locked = isLocked(day, today());
 
   let detail: string;
   if (skipped) detail = 'Rest day';
@@ -37,6 +38,7 @@ export function HabitRow({ habit, day, onOpenDay }: { habit: Habit; day: DayKey;
   else detail = frequencyLabel(habit.frequency);
 
   const onCheck = () => {
+    if (locked) return onOpenDay(habit.id);
     if (habit.kind === 'count' && !done && habit.target / step > 20) return onOpenDay(habit.id);
     if (habit.kind === 'count' && !done) actions.increment(habit.id, day, step);
     else actions.toggle(habit.id, day);
@@ -83,6 +85,12 @@ export function HabitRow({ habit, day, onOpenDay }: { habit: Habit; day: DayKey;
           </View>
         )}
       </View>
+      {locked && (
+        <View style={[styles.lock, { backgroundColor: t.glassStrong, borderColor: t.glassBorder }]}>
+          <Ionicons name="lock-closed" size={11} color={t.muted} />
+        </View>
+      )}
+      <View style={{ opacity: locked ? 0.55 : 1 }}>
       <CheckButton
         color={habit.color}
         progress={p}
@@ -92,6 +100,7 @@ export function HabitRow({ habit, day, onOpenDay }: { habit: Habit; day: DayKey;
         onPress={onCheck}
         onLongPress={() => onOpenDay(habit.id)}
       />
+      </View>
     </Pressable>
   );
 }
@@ -101,5 +110,6 @@ const styles = StyleSheet.create({
   icon: { width: 52, height: 52, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   meta: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   streak: { flexDirection: 'row', alignItems: 'center', gap: 3, borderRadius: 999, paddingHorizontal: 7, paddingVertical: 2 },
+  lock: { position: 'absolute', right: 10, top: 10, width: 20, height: 20, borderRadius: 10, borderWidth: 1, alignItems: 'center', justifyContent: 'center', zIndex: 1 },
   bar: { height: 5, borderRadius: 3, overflow: 'hidden', marginTop: 4, marginRight: 6 },
 });

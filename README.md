@@ -14,7 +14,7 @@ updates that arrive inside the app.
 
 **Today**
 - One tap on the circle to check in; long-press for an exact amount, a **rest day** (doesn't break the streak) or a note.
-- A week strip with a ring per day; tap a past day to fill in what you forgot.
+- A week strip with a ring per day; tap a past day to look back. Days lock at midnight, so only today can be logged.
 - Today's progress ring and a count of **perfect days** in a row.
 
 **Progress**

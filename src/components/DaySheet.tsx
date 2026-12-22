@@ -6,7 +6,7 @@ import * as Haptics from 'expo-haptics';
 import type { DayKey } from '../lib/types';
 import { actions, useHabit } from '../lib/store';
 import { fromKey, today, WEEKDAY_SHORT, MONTHS } from '../lib/dates';
-import { goal, isDone, isSkipped, stepOf } from '../lib/habits';
+import { goal, isDone, isLocked, isSkipped, stepOf } from '../lib/habits';
 import { FONTS, tint, useTheme } from '../lib/theme';
 import { Button, Chip, ToggleRow, Txt } from './ui';
 import { Sheen } from './Glass';
@@ -37,9 +37,10 @@ export function DaySheet({ habitId, day, onClose }: { habitId?: string; day: Day
   const done = isDone(habit, day);
   const skipped = isSkipped(habit, day);
   const value = skipped ? 0 : entry?.value ?? 0;
+  const locked = isLocked(day, today());
 
   const close = () => {
-    if ((note.trim() || undefined) !== (habit.log[day]?.note || undefined)) actions.setNote(habit.id, day, note);
+    if (!locked && (note.trim() || undefined) !== (habit.log[day]?.note || undefined)) actions.setNote(habit.id, day, note);
     onClose();
   };
   const set = (v: number) => {
@@ -69,6 +70,31 @@ export function DaySheet({ habitId, day, onClose }: { habitId?: string; day: Day
             </View>
           </View>
 
+          {locked ? (
+            <View style={{ gap: 12, marginVertical: 8 }}>
+              <View style={[styles.lockedCard, { backgroundColor: t.glass, borderColor: t.glassBorder }]}>
+                <Ionicons
+                  name={skipped ? 'cafe' : done ? 'checkmark-circle' : 'close-circle'}
+                  size={30}
+                  color={skipped ? '#A78BFA' : done ? habit.color : t.faint}
+                />
+                <View style={{ flex: 1 }}>
+                  <Txt variant="heading">
+                    {skipped ? 'Rest day' : done ? 'Done' : habit.kind === 'count' && value > 0 ? 'Partly done' : 'Not done'}
+                  </Txt>
+                  {habit.kind === 'count' && !skipped && (
+                    <Txt variant="caption">{formatAmount(value)} of {formatAmount(habit.target)} {habit.unit}</Txt>
+                  )}
+                </View>
+              </View>
+              {entry?.note ? <Txt style={{ fontStyle: 'italic' }}>“{entry.note}”</Txt> : null}
+              <View style={styles.lockLine}>
+                <Ionicons name="lock-closed" size={15} color={t.muted} />
+                <Txt variant="caption" style={{ flex: 1 }}>This day is locked. Each day closes at midnight, so only today can be changed.</Txt>
+              </View>
+              <Button title="Close" kind="secondary" onPress={close} />
+            </View>
+          ) : (<>
           {habit.kind === 'count' ? (
             <View style={{ gap: 16, alignItems: 'center', marginVertical: 8 }}>
               <View style={styles.stepper}>
@@ -131,6 +157,7 @@ export function DaySheet({ habitId, day, onClose }: { habitId?: string; day: Day
           />
           <View style={{ height: 14 }} />
           <Button title="Done" kind="secondary" onPress={close} />
+          </>)}
         </View>
       </KeyboardAvoidingView>
     </Modal>
@@ -143,6 +170,8 @@ const styles = StyleSheet.create({
   handle: { alignSelf: 'center', width: 42, height: 5, borderRadius: 3, marginBottom: 14 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 14, marginBottom: 6 },
   icon: { width: 52, height: 52, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  lockedCard: { flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 18, borderWidth: 1, padding: 14 },
+  lockLine: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   stepper: { flexDirection: 'row', alignItems: 'center', gap: 18 },
   round: { width: 54, height: 54, borderRadius: 27, alignItems: 'center', justifyContent: 'center' },
   note: { borderRadius: 16, padding: 14, minHeight: 76, textAlignVertical: 'top', fontSize: 15 },
