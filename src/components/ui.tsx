@@ -104,8 +104,8 @@ export function IconButton({ icon, onPress, size = 44 }: { icon: IconName; onPre
   );
 }
 
-export function Chip({ label, selected, onPress, color, icon }: {
-  label: string; selected: boolean; onPress: () => void; color?: string; icon?: IconName;
+export function Chip({ label, selected, onPress, onLongPress, color, icon }: {
+  label: string; selected: boolean; onPress: () => void; onLongPress?: () => void; color?: string; icon?: IconName;
 }) {
   const t = useTheme();
   const c = color ?? t.accent;
@@ -113,6 +113,7 @@ export function Chip({ label, selected, onPress, color, icon }: {
   return (
     <Pressable
       onPress={onPress}
+      onLongPress={onLongPress}
       style={({ pressed }) => [styles.chip, glass(t, selected), { boxShadow: 'none' }, {
         backgroundColor: selected ? c : t.glass,
         transform: [{ scale: pressed ? 0.97 : 1 }],

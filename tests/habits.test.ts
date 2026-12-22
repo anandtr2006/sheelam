@@ -260,3 +260,28 @@ test('lucide icons: stored as lucide:Name, searchable by words in the name', () 
   assert.equal(iconText('📚'), '📚');
   assert.equal(isLucide('lucide:Book'), true);
 });
+
+test('categories: add, rename (habits follow), merge, delete (habits move to Other)', async () => {
+  const { addCategory, allCategories, deleteCategory, emptyState, renameCategory } = await import('../src/lib/habits.ts');
+  const B = ['Health', 'Mind', 'Other'];
+  let s = emptyState();
+  s = addCategory(s, '  Home   chores ', B);
+  assert.deepEqual(s.settings.customCategories, ['Home chores']);
+  assert.equal(addCategory(s, 'home CHORES', B), s, 'no duplicates');
+  assert.equal(addCategory(s, 'health', B), s, 'no copy of a built-in');
+  const h = { ...createHabit({ name: 'Laundry', emoji: '🧺', color: '#000' }, TODAY, 0), category: 'Home chores' };
+  s = { ...s, habits: [h] };
+  s = renameCategory(s, 'Home chores', 'House', B);
+  assert.deepEqual(s.settings.customCategories, ['House']);
+  assert.equal(s.habits[0].category, 'House');
+  s = addCategory(s, 'Family', B);
+  s = renameCategory(s, 'House', 'family', B);
+  assert.deepEqual(s.settings.customCategories, ['Family'], 'renaming onto an existing one merges');
+  assert.equal(s.habits[0].category, 'Family');
+  assert.deepEqual(allCategories(s, B).map((c) => c.name), ['Health', 'Mind', 'Other', 'Family']);
+  s = deleteCategory(s, 'Family', B);
+  assert.deepEqual(s.settings.customCategories, []);
+  assert.equal(s.habits.length, 1);
+  assert.equal(s.habits[0].category, 'Other');
+  assert.equal(deleteCategory(s, 'Health', B), s, 'built-ins stay');
+});
