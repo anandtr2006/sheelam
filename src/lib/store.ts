@@ -29,6 +29,20 @@ function set(next: AppState, opts: { reminders?: boolean } = {}) {
       syncReminders(state).catch((e) => console.warn('Reminder sync failed', e));
     }, 600);
   }
+  scheduleWidgetRefresh();
+}
+
+let widgetTimer: ReturnType<typeof setTimeout> | undefined;
+/** Redraw the home screen widget shortly after a change (Android only). */
+export function scheduleWidgetRefresh() {
+  if (Platform.OS !== 'android') return;
+  clearTimeout(widgetTimer);
+  widgetTimer = setTimeout(() => {
+    // Loaded lazily so the widget code stays out of the startup path.
+    import('../widget/render')
+      .then((m) => m.refreshWidgets(state))
+      .catch((e) => console.warn('Widget refresh failed', e));
+  }, 400);
 }
 
 /** Load from disk. Also called when the app returns to the foreground, to pick
@@ -45,6 +59,7 @@ export async function hydrate(): Promise<void> {
   loaded = true;
   emit();
   syncReminders(state).catch((e) => console.warn('Reminder sync failed', e));
+  scheduleWidgetRefresh();
 }
 
 export function getState(): AppState {
