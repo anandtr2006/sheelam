@@ -8,6 +8,7 @@ import { today } from './dates';
 import { syncReminders } from './reminders';
 import { Platform } from 'react-native';
 import { demoState } from './demo';
+import { CATEGORIES } from './templates';
 
 let state: AppState = emptyState();
 let loaded = false;
@@ -134,6 +135,15 @@ export const actions = {
   setNote(id: string, key: DayKey, note: string) {
     if (H.isLocked(key, today())) return;
     set({ ...state, habits: state.habits.map((h) => (h.id === id ? H.setNote(h, key, note, today()) : h)) }, { reminders: false });
+  },
+  addCategory(name: string) {
+    set(H.addCategory(state, name, CATEGORIES), { reminders: false });
+  },
+  renameCategory(from: string, to: string) {
+    set(H.renameCategory(state, from, to, CATEGORIES), { reminders: false });
+  },
+  deleteCategory(name: string) {
+    set(H.deleteCategory(state, name, CATEGORIES), { reminders: false });
   },
   updateSettings(patch: Partial<Settings>) {
     const reminders = 'nudgeTime' in patch || 'weekStart' in patch || 'lockProgress' in patch;

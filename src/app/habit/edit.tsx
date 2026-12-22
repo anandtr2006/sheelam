@@ -6,9 +6,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Frequency, HabitKind } from '../../lib/types';
-import { actions, useHabit } from '../../lib/store';
+import { actions, useAppState, useHabit } from '../../lib/store';
 import { CATEGORIES, TEMPLATES } from '../../lib/templates';
-import { cleanGrowth, defaultStep, growthLabel, splitOptions, stepLabel, targetOn } from '../../lib/habits';
+import { allCategories, cleanCategory, cleanGrowth, defaultStep, growthLabel, splitOptions, stepLabel, targetOn } from '../../lib/habits';
 import { today } from '../../lib/dates';
 import { FONTS, HABIT_COLORS, glass, shadow, tint, useTheme } from '../../lib/theme';
 import { Backdrop, Sheen } from '../../components/Glass';
@@ -17,6 +17,7 @@ import { askPermission } from '../../lib/reminders';
 import { Button, Card, Chip, Divider, Field, SectionHeader, ToggleRow, Txt } from '../../components/ui';
 import { EmojiPicker } from '../../components/EmojiPicker';
 import { HabitIcon } from '../../components/HabitIcon';
+import { Sheet } from '../../components/Sheet';
 
 type FreqType = Frequency['type'];
 
@@ -58,6 +59,19 @@ export default function EditHabit() {
   const [emoji, setEmoji] = useState(src?.emoji ?? '✨');
   const [color, setColor] = useState(src?.color ?? HABIT_COLORS[0]);
   const [category, setCategory] = useState(src?.category ?? 'Other');
+  const appState = useAppState();
+  const categories = allCategories(appState, CATEGORIES);
+  const [newCat, setNewCat] = useState<string | null>(null);
+  const [editCat, setEditCat] = useState<{ from: string; to: string } | null>(null);
+  const addNewCategory = () => {
+    const name = cleanCategory(newCat ?? '');
+    if (name) {
+      const existingName = categories.find((c) => c.name.toLowerCase() === name.toLowerCase())?.name;
+      if (!existingName) actions.addCategory(name);
+      setCategory(existingName ?? name);
+    }
+    setNewCat(null);
+  };
   const [motivation, setMotivation] = useState(src?.motivation ?? '');
   const [kind, setKind] = useState<HabitKind>(src?.kind ?? 'check');
   // A growing habit shows today's target; saving it unchanged keeps the original plan.
@@ -316,8 +330,29 @@ export default function EditHabit() {
 
         <SectionHeader title="Category" />
         <View style={styles.wrap}>
-          {CATEGORIES.map((c) => <Chip key={c} label={c} selected={c === category} color={color} onPress={() => setCategory(c)} />)}
+          {categories.map((c) => (
+            <Chip
+              key={c.name}
+              label={c.name}
+              selected={c.name === category}
+              color={color}
+              onPress={() => setCategory(c.name)}
+              onLongPress={c.custom ? () => setEditCat({ from: c.name, to: c.name }) : undefined}
+            />
+          ))}
+          {newCat === null && <Chip label="New" icon="add" selected={false} onPress={() => setNewCat('')} />}
         </View>
+        {newCat !== null && (
+          <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+            <View style={{ flex: 1 }}>
+              <Field value={newCat} onChangeText={setNewCat} placeholder="Name your category" autoFocus maxLength={24} returnKeyType="done" onSubmitEditing={addNewCategory} />
+            </View>
+            <Button title="Add" onPress={addNewCategory} />
+          </View>
+        )}
+        {categories.some((c) => c.custom) && (
+          <Txt variant="caption" color={t.faint} style={{ paddingHorizontal: 6 }}>Long-press one of your categories to rename or delete it.</Txt>
+        )}
 
         {existing && (
           <View style={{ marginTop: 16 }}>
@@ -325,6 +360,36 @@ export default function EditHabit() {
           </View>
         )}
       </ScrollView>
+
+      {editCat && (
+        <Sheet onClose={() => setEditCat(null)} style={{ gap: 12 }}>
+          <Txt variant="title">Category</Txt>
+          <Field value={editCat.to} onChangeText={(to) => setEditCat({ ...editCat, to })} maxLength={24} autoFocus />
+          <Button
+            title="Save name"
+            onPress={() => {
+              const to = cleanCategory(editCat.to);
+              if (to && to !== editCat.from) {
+                actions.renameCategory(editCat.from, to);
+                const merged = categories.find((c) => c.name.toLowerCase() === to.toLowerCase() && c.name !== editCat.from)?.name;
+                if (category === editCat.from) setCategory(merged ?? to);
+              }
+              setEditCat(null);
+            }}
+          />
+          <Button
+            title="Delete category"
+            kind="danger"
+            icon="trash-outline"
+            onPress={() => {
+              actions.deleteCategory(editCat.from);
+              if (category === editCat.from) setCategory('Other');
+              setEditCat(null);
+            }}
+          />
+          <Txt variant="caption" color={t.faint}>Deleting keeps its habits. They move to Other.</Txt>
+        </Sheet>
+      )}
 
       <View style={[styles.footer, { paddingBottom: insets.bottom + 14, backgroundColor: t.bar, borderTopColor: t.glassEdge }]}>
         <Sheen radius={0} strength={0.6} />

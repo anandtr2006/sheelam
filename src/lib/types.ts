@@ -84,6 +84,8 @@ export interface Settings {
   nudgeTime: string;
   theme: 'system' | 'light' | 'dark';
   autoUpdate: boolean;
+  /** Categories the person made, in the order they were added. */
+  customCategories?: string[];
   /** Keep a silent notification with today's percentage, so it shows on the lock screen. */
   lockProgress?: boolean;
   lastUpdateCheck?: number;

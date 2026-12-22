@@ -649,3 +649,68 @@ export function tapSlot(habit: Habit, key: DayKey, i: number): Habit {
   const value = fills[slot] >= 1 ? slot * step : Math.min(target, (slot + 1) * step);
   return setValue(habit, key, value, key);
 }
+
+// ---------------------------------------------------------------- categories
+
+/** A category name as typed: trimmed, inner spaces collapsed, at most 24 characters. */
+export function cleanCategory(name: string): string {
+  return name.replace(/\s+/g, ' ').trim().slice(0, 24);
+}
+
+/**
+ * Every category to offer: the built-in ones, then the person's own (including
+ * any a habit uses that is not in either list, e.g. from a restored backup).
+ */
+export function allCategories(state: AppState, builtIn: string[]): { name: string; custom: boolean }[] {
+  const seen = new Set<string>();
+  const out: { name: string; custom: boolean }[] = [];
+  const add = (name: string, custom: boolean) => {
+    const key = name.toLowerCase();
+    if (!name || seen.has(key)) return;
+    seen.add(key);
+    out.push({ name, custom });
+  };
+  builtIn.forEach((c) => add(c, false));
+  (state.settings.customCategories ?? []).forEach((c) => add(c, true));
+  state.habits.forEach((h) => add(h.category, true));
+  return out;
+}
+
+/** Add a category; returns the state unchanged if it already exists (any case). */
+export function addCategory(state: AppState, raw: string, builtIn: string[]): AppState {
+  const name = cleanCategory(raw);
+  if (!name || allCategories(state, builtIn).some((c) => c.name.toLowerCase() === name.toLowerCase())) return state;
+  return { ...state, settings: { ...state.settings, customCategories: [...(state.settings.customCategories ?? []), name] } };
+}
+
+/** Rename one of the person's categories, and every habit in it. */
+export function renameCategory(state: AppState, from: string, raw: string, builtIn: string[]): AppState {
+  const to = cleanCategory(raw);
+  if (!to || builtIn.includes(from)) return state;
+  const clash = allCategories(state, builtIn).find((c) => c.name.toLowerCase() === to.toLowerCase() && c.name !== from);
+  const target = clash ? clash.name : to; // renaming onto an existing one merges them
+  const cur = state.settings.customCategories ?? [];
+  const mapped = cur.includes(from) ? cur.map((c) => (c === from ? target : c)) : [...cur, target];
+  const seen = new Set<string>();
+  const customCategories = mapped.filter((c) => {
+    const k = c.toLowerCase();
+    if (seen.has(k) || builtIn.includes(c)) return false;
+    seen.add(k);
+    return true;
+  });
+  return {
+    ...state,
+    settings: { ...state.settings, customCategories },
+    habits: state.habits.map((h) => (h.category === from ? { ...h, category: target } : h)),
+  };
+}
+
+/** Delete one of the person's categories. Its habits are kept and move to "Other". */
+export function deleteCategory(state: AppState, name: string, builtIn: string[]): AppState {
+  if (builtIn.includes(name)) return state;
+  return {
+    ...state,
+    settings: { ...state.settings, customCategories: (state.settings.customCategories ?? []).filter((c) => c !== name) },
+    habits: state.habits.map((h) => (h.category === name ? { ...h, category: 'Other' } : h)),
+  };
+}
