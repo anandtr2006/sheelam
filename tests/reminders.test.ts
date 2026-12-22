@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { planReminders } from '../src/lib/reminderPlan.ts';
 import { createHabit, emptyState, toggle } from '../src/lib/habits.ts';
 import { isNewer, parseVersion } from '../src/lib/semver.ts';
+import { cleanNotes } from '../src/lib/releaseNotes.ts';
 import type { AppState } from '../src/lib/types.ts';
 
 const TODAY = '2026-12-21'; // Monday
@@ -66,4 +67,11 @@ test('version comparison for the updater', () => {
   assert.ok(!isNewer('v0.1.0', '0.1.0'));
   assert.ok(!isNewer('v0.0.9', '0.1.0'));
   assert.ok(!isNewer('nightly', '0.1.0'));
+});
+
+test('release notes: GitHub markdown becomes plain bullet points', () => {
+  const body = "## What's Changed\r\n* Choose the amount per check-in (v0.4.0) by @anandtr2006 in https://github.com/anandtr2006/sheelam/pull/4\r\n* Liquid glass look (#3) by @someone in https://github.com/x/y/pull/3\r\n\r\n\r\n**Full Changelog**: https://github.com/anandtr2006/sheelam/compare/v0.3.0...v0.4.0";
+  assert.equal(cleanNotes(body), '• Choose the amount per check-in\n• Liquid glass look');
+  assert.equal(cleanNotes(''), '');
+  assert.equal(cleanNotes('Fixed **the** [updater](https://x.y)'), 'Fixed the updater');
 });
