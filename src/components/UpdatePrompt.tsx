@@ -1,7 +1,7 @@
 // Shared update state plus the banner and dialog that offer an update.
 import React, { useEffect, useSyncExternalStore } from 'react';
-import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { checkForUpdate, downloadAndInstall, downloadInBrowser, formatSize, type UpdateInfo } from '../lib/updater';
+import { AppState, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { checkForUpdate, downloadApk, downloadInBrowser, openInstaller, formatSize, type UpdateInfo } from '../lib/updater';
 import { actions, getState } from '../lib/store';
 import { FONTS, useTheme } from '../lib/theme';
 import { Ionicons } from '@expo/vector-icons';
@@ -13,8 +13,8 @@ type Status =
   | { kind: 'checking' }
   | { kind: 'none' }
   | { kind: 'available'; info: UpdateInfo }
-  | { kind: 'downloading'; info: UpdateInfo; progress: number }
-  | { kind: 'ready'; info: UpdateInfo }
+  | { kind: 'downloading'; info: UpdateInfo; progress: number; received: number; slow: boolean }
+  | { kind: 'ready'; info: UpdateInfo; file: string }
   | { kind: 'error'; message: string; info?: UpdateInfo };
 
 let status: Status = { kind: 'idle' };
@@ -47,10 +47,18 @@ export function openUpdateDialog() {
 }
 
 async function install(info: UpdateInfo) {
-  setStatus({ kind: 'downloading', info, progress: 0 });
+  setStatus({ kind: 'downloading', info, progress: 0, received: 0, slow: false });
   try {
-    await downloadAndInstall(info, (progress) => setStatus({ kind: 'downloading', info, progress }));
-    setStatus({ kind: 'ready', info });
+    const file = await downloadApk(info, (p) => setStatus({ kind: 'downloading', info, ...p }));
+    setStatus({ kind: 'ready', info, file });
+    // Android only lets an app open the installer while it is on screen.
+    if (AppState.currentState !== 'active') {
+      await new Promise<void>((resolve) => {
+        const sub = AppState.addEventListener('change', (st) => { if (st === 'active') { sub.remove(); resolve(); } });
+      });
+      setDialog(true);
+    }
+    await openInstaller(file);
   } catch (e) {
     setStatus({ kind: 'error', message: (e as Error).message, info });
   }
@@ -108,7 +116,14 @@ export function UpdateDialog() {
               <View style={[styles.bar, { backgroundColor: t.empty }]}>
                 <View style={[styles.fill, { width: `${Math.round(s.progress * 100)}%`, backgroundColor: t.accent }]} />
               </View>
-              <Text style={{ color: t.muted, marginTop: 6 }}>Downloading… {Math.round(s.progress * 100)}%{info.size ? ` · ${formatSize(s.progress * info.size)} of ${formatSize(info.size)}` : ''}</Text>
+              <Text style={{ color: t.muted, marginTop: 6 }}>
+                {s.received === 0
+                  ? `Connecting…${info.size ? ` · ${formatSize(info.size)}` : ''}`
+                  : `Downloading… ${Math.round(s.progress * 100)}%${info.size ? ` · ${formatSize(s.received)} of ${formatSize(info.size)}` : ''}`}
+              </Text>
+              <Text style={{ color: t.faint, marginTop: 2, fontSize: 12 }}>
+                {s.slow ? 'This is taking a while. The browser link below may be quicker.' : 'Also shown in your notifications. You can leave this screen.'}
+              </Text>
             </View>
           )}
           {s.kind === 'ready' && (
@@ -122,7 +137,7 @@ export function UpdateDialog() {
               <Button
                 title={s.kind === 'ready' ? 'Open installer again' : s.kind === 'error' ? 'Try again' : 'Update now'}
                 icon={s.kind === 'error' ? 'refresh' : 'download'}
-                onPress={() => install(info)}
+                onPress={() => (s.kind === 'ready' ? openInstaller(s.file).catch(() => install(info)) : install(info))}
               />
             )}
             {(s.kind === 'error' || s.kind === 'downloading') && (
