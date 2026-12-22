@@ -10,6 +10,7 @@ import { glass, tint, useTheme } from '../lib/theme';
 import { Backdrop, Sheen } from '../components/Glass';
 import { Button, SectionHeader, Txt } from '../components/ui';
 import type { Habit } from '../lib/types';
+import { HabitIcon } from '../components/HabitIcon';
 
 export default function AllHabits() {
   const t = useTheme();
@@ -26,7 +27,7 @@ export default function AllHabits() {
       style={({ pressed }) => [styles.row, glass(t), { opacity: h.archived ? 0.6 : 1, transform: [{ scale: pressed ? 0.985 : 1 }] }]}
     >
       <View style={[styles.icon, { backgroundColor: tint(h.color, t.dark ? 0.24 : 0.17, t.card) }]}>
-        <Text style={{ fontSize: 22 }}>{h.emoji}</Text>
+        <HabitIcon icon={h.emoji} size={22} color={h.color} />
       </View>
       <View style={{ flex: 1, gap: 2 }}>
         <Txt variant="heading" numberOfLines={1}>{h.name}</Txt>

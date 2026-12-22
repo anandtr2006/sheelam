@@ -12,6 +12,8 @@ import { FONTS, glass, tint, useTheme } from '../../lib/theme';
 import { Sheen, useTabBarSpace } from '../../components/Glass';
 import { Heatmap } from '../../components/Charts';
 import { Card, SectionHeader, StatTile, Txt } from '../../components/ui';
+import { HabitIcon } from '../../components/HabitIcon';
+import { iconText } from '../../lib/icons';
 
 export default function Stats() {
   const t = useTheme();
@@ -46,7 +48,7 @@ export default function Stats() {
   });
 
   const monthPrefix = todayKey.slice(0, 7);
-  const monthCheckins = active.reduce((n, h) => n + Object.entries(h.log).filter(([k, e]) => k.startsWith(monthPrefix) && entryDone(h, e)).length, 0);
+  const monthCheckins = active.reduce((n, h) => n + Object.entries(h.log).filter(([k, e]) => k.startsWith(monthPrefix) && entryDone(h, e, k)).length, 0);
   const perfect = perfectDayStreak(active, todayKey, ws);
   const best = active
     .map((h) => ({ h, s: bestStreak(h, todayKey, ws) }))
@@ -93,7 +95,7 @@ export default function Stats() {
             <StatTile icon="checkmark-done" color={t.leaf} value={String(monthCheckins)} label="Check-ins this month" />
           </View>
           <View style={styles.grid}>
-            <StatTile icon="trophy" color={t.accent} value={best ? `${best.s.count}${best.s.unit === 'week' ? 'w' : 'd'}` : '–'} label="Best streak" sub={best ? `${best.h.emoji} ${best.h.name}` : undefined} />
+            <StatTile icon="trophy" color={t.accent} value={best ? `${best.s.count}${best.s.unit === 'week' ? 'w' : 'd'}` : '–'} label="Best streak" sub={best ? `${iconText(best.h.emoji)} ${best.h.name}`.trim() : undefined} />
             <StatTile icon="ribbon" color="#A78BFA" value={String(total)} label="Check-ins all time" />
           </View>
 
@@ -115,7 +117,7 @@ export default function Stats() {
             {ranked.map(({ h, strength: s, streak }) => (
               <Pressable key={h.id} onPress={() => router.push(`/habit/${h.id}`)} style={styles.rankRow}>
                 <View style={[styles.rankIcon, { backgroundColor: tint(h.color, t.dark ? 0.24 : 0.17, t.card) }]}>
-                  <Text style={{ fontSize: 19 }}>{h.emoji}</Text>
+                  <HabitIcon icon={h.emoji} size={19} color={h.color} />
                 </View>
                 <View style={{ flex: 1, gap: 6 }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center' }}>

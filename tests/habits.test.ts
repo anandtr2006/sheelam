@@ -5,10 +5,11 @@ import { addDays, daysBetween, lastNDays, startOfWeek, toKey, fromKey } from '..
 import {
   bestStreak, completionRate, createHabit, currentStreak, daySummary, frequencyLabel,
   increment, isDone, needsAction, parseBackup, perfectDayStreak, setSkipped, showsOnDay,
-  strength, toggle, completionsByMonth, applyInput, splitOptions, stepLabel, stepOf, isLocked,
+  strength, toggle, completionsByMonth, applyInput, splitOptions, stepLabel, stepOf, isLocked, targetOn, nextGrowth, setValue,
 } from '../src/lib/habits.ts';
 import type { Habit } from '../src/lib/types.ts';
 import { searchEmoji } from '../src/lib/emojiSearch.ts';
+import { iconText, isLucide, lucideIcon, nameWords, searchLucide } from '../src/lib/icons.ts';
 
 // 2026-12-21 is a Monday. Weeks start on Monday (1) unless a test says otherwise.
 const TODAY = '2026-12-21';
@@ -210,4 +211,52 @@ test('emoji search finds icons by word, including partial words', () => {
   assert.equal(searchEmoji('run')[0], '🏃');
   assert.deepEqual(searchEmoji('zzqx'), []);
   assert.deepEqual(searchEmoji('  '), []);
+});
+
+test('growing target: +1 every week, past days keep their goal', () => {
+  // Created Monday 30 Nov with 8 push-ups, +1 every week, up to 10.
+  const h0 = createHabit({ name: 'Push-ups', kind: 'count', target: 8, unit: 'push-ups', growth: { by: 1, every: 1, per: 'week', max: 10 } }, '2026-11-30');
+  assert.equal(targetOn(h0, '2026-11-30'), 8);
+  assert.equal(targetOn(h0, '2026-12-06'), 8);
+  assert.equal(targetOn(h0, '2026-12-07'), 9);
+  assert.equal(targetOn(h0, '2026-12-14'), 10);
+  assert.equal(targetOn(h0, TODAY), 10); // capped
+  assert.equal(nextGrowth(h0, '2026-12-01')?.day, '2026-12-07');
+  assert.equal(nextGrowth(h0, TODAY), null);
+
+  // 9 push-ups was enough on 7 Dec but not on 14 Dec.
+  let h = setValue(h0, '2026-12-07', 9, TODAY);
+  h = setValue(h, '2026-12-14', 9, TODAY);
+  assert.equal(isDone(h, '2026-12-07'), true);
+  assert.equal(isDone(h, '2026-12-14'), false);
+
+  // Changing the plan today keeps the old goals for earlier days.
+  const edited = applyInput(h, { name: 'Push-ups', kind: 'count', target: 20, unit: 'push-ups', growth: null }, TODAY);
+  assert.equal(targetOn(edited, TODAY), 20);
+  assert.equal(targetOn(edited, '2026-12-07'), 9);
+  assert.equal(isDone(edited, '2026-12-07'), true);
+
+  // Monthly growth counts whole months.
+  const m = createHabit({ name: 'Read', kind: 'count', target: 10, unit: 'pages', growth: { by: 5, every: 1, per: 'month' } }, '2026-01-31');
+  assert.equal(targetOn(m, '2026-02-28'), 10);
+  assert.equal(targetOn(m, '2026-03-31'), 20);
+
+  // Without growth nothing changes.
+  const plain = createHabit({ name: 'Water', kind: 'count', target: 8, unit: 'glasses' }, '2026-01-01');
+  assert.equal(targetOn(plain, TODAY), 8);
+  assert.equal(nextGrowth(plain, TODAY), null);
+});
+
+test('lucide icons: stored as lucide:Name, searchable by words in the name', () => {
+  assert.deepEqual(nameWords('BookOpenText'), ['book', 'open', 'text']);
+  assert.deepEqual(nameWords('Gamepad2'), ['gamepad2']);
+  const names = ['BookOpen', 'Book', 'Dumbbell', 'Droplet', 'GlassWater', 'Puzzle', 'PersonRunning'];
+  assert.equal(searchLucide('book', names)[0], 'Book');
+  assert.ok(searchLucide('read', names).includes('BookOpen'));
+  assert.ok(searchLucide('water', names).includes('GlassWater'));
+  assert.ok(searchLucide('Rubi', names).includes('Puzzle'));
+  assert.ok(searchLucide('run', names).includes('PersonRunning'));
+  assert.equal(iconText(lucideIcon('Book')), '');
+  assert.equal(iconText('📚'), '📚');
+  assert.equal(isLucide('lucide:Book'), true);
 });

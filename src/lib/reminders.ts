@@ -7,6 +7,7 @@ import { planReminders } from './reminderPlan';
 import { loadState, saveState } from './storage';
 import { goal, isDone, isLocked, setValue } from './habits';
 import { today } from './dates';
+import { iconText } from './icons';
 
 export const CHANNEL_ID = 'habit-reminders';
 export const CATEGORY_HABIT = 'habit';
@@ -125,7 +126,7 @@ export async function handleAction(a: ActionPayload): Promise<boolean> {
 
   if (a.actionIdentifier === ACTION_DONE) {
     if (isDone(habit, day)) return false;
-    const next = { ...state, habits: state.habits.map((h) => (h.id === habitId ? setValue(h, day, goal(h), today()) : h)) };
+    const next = { ...state, habits: state.habits.map((h) => (h.id === habitId ? setValue(h, day, goal(h, day), today()) : h)) };
     await saveState(next);
     await syncReminders(next);
     return true;
@@ -135,7 +136,7 @@ export async function handleAction(a: ActionPayload): Promise<boolean> {
     await Notifications.scheduleNotificationAsync({
       identifier: `s:${habitId}:${Date.now()}`,
       content: {
-        title: `${habit.emoji} ${habit.name}`,
+        title: `${iconText(habit.emoji)} ${habit.name}`.trim(),
         body: 'Here is the reminder you asked for.',
         data: { type: 'reminder', habitId, day },
         categoryIdentifier: CATEGORY_HABIT,

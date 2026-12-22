@@ -12,6 +12,7 @@ import { Button, Chip, ToggleRow, Txt } from './ui';
 import { Sheet } from './Sheet';
 import { ProgressRing } from './ProgressRing';
 import { formatAmount } from './HabitRow';
+import { HabitIcon } from './HabitIcon';
 
 export function dayLabel(key: DayKey): string {
   if (key === today()) return 'Today';
@@ -37,6 +38,7 @@ export function DaySheet({ habitId, day, onClose }: { habitId?: string; day: Day
   const done = isDone(habit, day);
   const skipped = isSkipped(habit, day);
   const value = skipped ? 0 : entry?.value ?? 0;
+  const target = goal(habit, day);
   const locked = isLocked(day, today());
 
   const close = () => {
@@ -47,17 +49,17 @@ export function DaySheet({ habitId, day, onClose }: { habitId?: string; day: Day
     const n = Math.max(0, v);
     actions.setValue(habit.id, day, n);
     setText(String(n));
-    if (n >= goal(habit) && value < goal(habit)) Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    if (n >= target && value < target) Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     else Haptics.selectionAsync();
   };
   const step = stepOf(habit);
-  const steps = step > 1 ? [step, step * 2].filter((s) => s < habit.target) : habit.target <= 20 ? [1, 2, 5] : [Math.round(habit.target / 10), Math.round(habit.target / 4), Math.round(habit.target / 2)];
+  const steps = step > 1 ? [step, step * 2].filter((s) => s < target) : target <= 20 ? [1, 2, 5] : [Math.round(target / 10), Math.round(target / 4), Math.round(target / 2)];
 
   return (
     <Sheet onClose={close} style={{ gap: 4 }}>
           <View style={styles.head}>
             <View style={[styles.icon, { backgroundColor: tint(habit.color, t.dark ? 0.24 : 0.17, t.card) }]}>
-              <Text style={{ fontSize: 26 }}>{habit.emoji}</Text>
+              <HabitIcon icon={habit.emoji} size={26} color={habit.color} />
             </View>
             <View style={{ flex: 1 }}>
               <Txt variant="label" color={habit.color}>{dayLabel(day)}</Txt>
@@ -78,7 +80,7 @@ export function DaySheet({ habitId, day, onClose }: { habitId?: string; day: Day
                     {skipped ? 'Rest day' : done ? 'Done' : habit.kind === 'count' && value > 0 ? 'Partly done' : 'Not done'}
                   </Txt>
                   {habit.kind === 'count' && !skipped && (
-                    <Txt variant="caption">{formatAmount(value)} of {formatAmount(habit.target)} {habit.unit}</Txt>
+                    <Txt variant="caption">{formatAmount(value)} of {formatAmount(target)} {habit.unit}</Txt>
                   )}
                 </View>
               </View>
@@ -96,7 +98,7 @@ export function DaySheet({ habitId, day, onClose }: { habitId?: string; day: Day
                 <Pressable onPress={() => set(value - step)} style={[styles.round, { backgroundColor: t.cardAlt }]}>
                   <Ionicons name="remove" size={26} color={t.text} />
                 </Pressable>
-                <ProgressRing size={132} stroke={10} progress={Math.min(1, value / goal(habit))} color={habit.color} track={tint(habit.color, 0.18, t.card)}>
+                <ProgressRing size={132} stroke={10} progress={Math.min(1, value / target)} color={habit.color} track={tint(habit.color, 0.18, t.card)}>
                   <TextInput
                     value={text}
                     onChangeText={setText}
@@ -105,7 +107,7 @@ export function DaySheet({ habitId, day, onClose }: { habitId?: string; day: Day
                     selectTextOnFocus
                     style={{ color: t.text, fontFamily: FONTS.heavy, fontSize: 34, textAlign: 'center', minWidth: 90, padding: 0 }}
                   />
-                  <Txt variant="caption">of {formatAmount(habit.target)} {habit.unit}</Txt>
+                  <Txt variant="caption">of {formatAmount(target)} {habit.unit}</Txt>
                 </ProgressRing>
                 <Pressable onPress={() => set(value + step)} style={[styles.round, { backgroundColor: habit.color }]}>
                   <Ionicons name="add" size={26} color="#fff" />
@@ -115,7 +117,7 @@ export function DaySheet({ habitId, day, onClose }: { habitId?: string; day: Day
                 {[...new Set(steps)].filter((s) => s > 0).map((s) => (
                   <Chip key={s} label={`+${formatAmount(s)}`} selected={false} onPress={() => set(value + s)} />
                 ))}
-                <Chip icon="checkmark" label="Complete" selected={done} color={habit.color} onPress={() => set(habit.target)} />
+                <Chip icon="checkmark" label="Complete" selected={done} color={habit.color} onPress={() => set(target)} />
               </View>
             </View>
           ) : (
