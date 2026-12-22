@@ -117,7 +117,7 @@ export default function Stats() {
             {ranked.map(({ h, strength: s, streak }) => (
               <Pressable key={h.id} onPress={() => router.push(`/habit/${h.id}`)} style={styles.rankRow}>
                 <View style={[styles.rankIcon, { backgroundColor: tint(h.color, t.dark ? 0.24 : 0.17, t.card) }]}>
-                  <HabitIcon icon={h.emoji} size={19} color={h.color} />
+                  <HabitIcon icon={h.emoji} size={23} color={h.color} />
                 </View>
                 <View style={{ flex: 1, gap: 6 }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center' }}>

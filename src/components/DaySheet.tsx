@@ -59,7 +59,7 @@ export function DaySheet({ habitId, day, onClose }: { habitId?: string; day: Day
     <Sheet onClose={close} style={{ gap: 4 }}>
           <View style={styles.head}>
             <View style={[styles.icon, { backgroundColor: tint(habit.color, t.dark ? 0.24 : 0.17, t.card) }]}>
-              <HabitIcon icon={habit.emoji} size={26} color={habit.color} />
+              <HabitIcon icon={habit.emoji} size={30} color={habit.color} />
             </View>
             <View style={{ flex: 1 }}>
               <Txt variant="label" color={habit.color}>{dayLabel(day)}</Txt>

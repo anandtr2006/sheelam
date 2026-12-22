@@ -153,6 +153,9 @@ export default function SettingsScreen() {
           onPress={pickNudgeTime}
           right={<Txt variant="bodyBold" color={t.accent}>{formatTime(settings.nudgeTime)}</Txt>}
         />
+        <Divider />
+        <ToggleRow icon="lock-closed" iconColor="#F5B40A" title="Progress on lock screen" subtitle="A silent notification: today’s % done" value={!!settings.lockProgress}
+          onChange={async (v: boolean) => { if (v && !(await askPermission())) return; actions.updateSettings({ lockProgress: v }); }} />
       </Card>
       <Txt variant="caption" color={t.faint} style={{ paddingHorizontal: 6 }}>
         If reminders arrive late, allow Sheelam to ignore battery optimisation in Android settings.

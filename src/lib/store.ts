@@ -136,7 +136,7 @@ export const actions = {
     set({ ...state, habits: state.habits.map((h) => (h.id === id ? H.setNote(h, key, note, today()) : h)) }, { reminders: false });
   },
   updateSettings(patch: Partial<Settings>) {
-    const reminders = 'nudgeTime' in patch || 'weekStart' in patch;
+    const reminders = 'nudgeTime' in patch || 'weekStart' in patch || 'lockProgress' in patch;
     set({ ...state, settings: { ...state.settings, ...patch } }, { reminders });
   },
   replaceAll(next: AppState) {

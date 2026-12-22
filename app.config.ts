@@ -78,6 +78,22 @@ const config: ExpoConfig = {
             // Android's minimum; also moves the widget to the new day after midnight.
             updatePeriodMillis: 1800000,
           },
+          {
+            // Today's percentage in a ring. Small, so it also fits the lock screen.
+            name: 'Progress',
+            label: 'Sheelam · Progress',
+            description: "Today's habits done, as a percentage.",
+            minWidth: '57dp',
+            minHeight: '57dp',
+            targetCellWidth: 2,
+            targetCellHeight: 1,
+            maxResizeWidth: '400dp',
+            maxResizeHeight: '200dp',
+            resizeMode: 'horizontal|vertical',
+            previewImage: './assets/widget-progress-preview.png',
+            widgetCategory: 'home_screen|keyguard',
+            updatePeriodMillis: 1800000,
+          },
         ],
       },
     ],
