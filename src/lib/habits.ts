@@ -610,3 +610,15 @@ export function parseBackup(raw: unknown, todayKey: DayKey): AppState {
   });
   return { version: 1, habits, settings: { ...DEFAULT_SETTINGS, ...(data.settings ?? {}) } };
 }
+
+/**
+ * A tap on the home screen widget: adds one check-in step until the habit is
+ * done, and a tap on a done habit clears today so a mistaken tap can be undone.
+ */
+export function widgetTap(habit: Habit, key: DayKey): Habit {
+  if (isDone(habit, key) || isSkipped(habit, key)) return setValue(habit, key, 0, key);
+  const next = increment(habit, key, stepOf(habit), key);
+  const target = goal(habit, key);
+  const v = next.log[key]?.value ?? 0;
+  return v > target ? setValue(habit, key, target, key) : next;
+}

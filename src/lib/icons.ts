@@ -83,3 +83,26 @@ export const LUCIDE_PICKS: string[] = [
   'Phone', 'PhoneOff', 'Smartphone', 'Users', 'Dog', 'Cat', 'House', 'ShoppingCart', 'PiggyBank', 'Wallet', 'Car', 'Plane',
   'Bath', 'ShowerHead', 'Brush', 'Flame', 'Star', 'Zap', 'Trophy',
 ];
+
+/** Lucide stand-ins for common habit emojis, used where only an icon fits (the widget). */
+export const EMOJI_TO_LUCIDE: Record<string, string> = {
+  '📚': 'Library', '📖': 'BookOpen', '📕': 'Book', '📗': 'Book', '📘': 'Book', '📙': 'Book', '📓': 'Notebook', '📝': 'NotebookPen',
+  '✏️': 'Pencil', '🖊️': 'PenLine', '✍️': 'PenLine', '🎓': 'GraduationCap', '🧠': 'Brain', '🗣️': 'Languages', '🔤': 'Languages',
+  '🌍': 'Globe', '💻': 'Laptop', '⌨️': 'Keyboard', '🎹': 'Piano', '🎸': 'Guitar', '🎨': 'Palette', '📷': 'Camera', '♟️': 'Crown',
+  '🧩': 'Puzzle', '🎲': 'Dices', '💧': 'Droplet', '🥤': 'CupSoda', '🍵': 'Coffee', '☕': 'Coffee', '🍎': 'Apple', '🥦': 'Salad',
+  '🥗': 'Salad', '🍳': 'CookingPot', '🥛': 'Milk', '💊': 'Pill', '🩺': 'Stethoscope', '🦷': 'Smile', '🪥': 'Brush', '😴': 'Bed',
+  '🛌': 'Bed', '🌙': 'Moon', '☀️': 'Sun', '🚭': 'CigaretteOff', '🚫': 'Ban', '🍺': 'Beer', '🍬': 'Candy', '⚖️': 'Scale',
+  '🏃': 'PersonRunning', '🚶': 'PersonWalking', '🧘': 'Flower2', '🏋️': 'Dumbbell', '💪': 'BicepsFlexed', '🚴': 'PersonCycling',
+  '🏊': 'PersonSwimming', '🥾': 'Footprints', '⛰️': 'Mountain', '🪷': 'Flower2', '🙏': 'HandHeart', '❤️': 'Heart', '😊': 'Smile',
+  '🌸': 'Flower', '🍃': 'Leaf', '🌱': 'Sprout', '🔥': 'Flame', '⭐': 'Star', '🌟': 'Star', '✨': 'Sparkles', '🎯': 'Target',
+  '🗓️': 'CalendarCheck', '✅': 'CircleCheck', '📧': 'Mail', '💼': 'Briefcase', '📈': 'ChartLine', '⏰': 'AlarmClock',
+  '⏳': 'Hourglass', '🎧': 'Headphones', '🧹': 'Brush', '📵': 'PhoneOff', '💡': 'Lightbulb', '📞': 'Phone', '🐶': 'Dog',
+  '🐱': 'Cat', '🪴': 'Sprout', '🌻': 'Flower', '🛒': 'ShoppingCart', '💰': 'PiggyBank', '🏦': 'Landmark', '🚗': 'Car',
+  '🏠': 'House', '✈️': 'Plane', '🎮': 'Gamepad2', '🎬': 'Clapperboard', '🎵': 'AudioLines', '🍽️': 'Utensils',
+};
+
+/** The Lucide icon to draw for a habit icon, or null to show the emoji itself. */
+export function widgetLucide(icon: string): string | null {
+  if (isLucide(icon)) return lucideName(icon);
+  return EMOJI_TO_LUCIDE[icon] ?? null;
+}

@@ -58,6 +58,29 @@ const config: ExpoConfig = {
       { image: './assets/splash-icon.png', imageWidth: 200, backgroundColor: '#013A40' },
     ],
     './plugins/withReleaseSigning',
+    [
+      'react-native-android-widget',
+      {
+        widgets: [
+          {
+            // Today's habits as icons with progress rings; tap one to check in.
+            name: 'Today',
+            label: 'Sheelam · Today',
+            description: "Today's habits at a glance. Tap an icon to check in.",
+            minWidth: '180dp',
+            minHeight: '110dp',
+            targetCellWidth: 4,
+            targetCellHeight: 2,
+            maxResizeWidth: '600dp',
+            maxResizeHeight: '400dp',
+            resizeMode: 'horizontal|vertical',
+            previewImage: './assets/widget-preview.png',
+            // Android's minimum; also moves the widget to the new day after midnight.
+            updatePeriodMillis: 1800000,
+          },
+        ],
+      },
+    ],
   ],
   experiments: { typedRoutes: false },
   extra: {
