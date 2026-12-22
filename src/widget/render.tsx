@@ -7,6 +7,7 @@ import type { AppState } from '../lib/types';
 import { today } from '../lib/dates';
 import { TodayWidget, WIDGET_NAME } from './TodayWidget';
 import { PROGRESS_WIDGET, ProgressWidget } from './ProgressWidget';
+import { LOCK_WIDGET, LockWidget } from './LockWidget';
 
 function isDark(state: AppState | null): boolean {
   const pref = state?.settings.theme ?? 'system';
@@ -15,6 +16,9 @@ function isDark(state: AppState | null): boolean {
 }
 
 export function widgetFor(state: AppState | null, info: Pick<WidgetInfo, 'width' | 'height' | 'widgetName'>) {
+  if (info.widgetName === LOCK_WIDGET) {
+    return <LockWidget state={state} day={today()} width={info.width} height={info.height} />;
+  }
   if (info.widgetName === PROGRESS_WIDGET) {
     return <ProgressWidget state={state} day={today()} width={info.width} height={info.height} dark={isDark(state)} />;
   }
@@ -23,7 +27,7 @@ export function widgetFor(state: AppState | null, info: Pick<WidgetInfo, 'width'
 
 /** Redraw every placed Sheelam widget. Safe to call often; does nothing if none are placed. */
 export async function refreshWidgets(state: AppState): Promise<void> {
-  for (const widgetName of [WIDGET_NAME, PROGRESS_WIDGET]) {
+  for (const widgetName of [WIDGET_NAME, PROGRESS_WIDGET, LOCK_WIDGET]) {
     await requestWidgetUpdate({
       widgetName,
       renderWidget: (info) => widgetFor(state, { ...info, widgetName }),
