@@ -38,7 +38,7 @@ export default function HabitDetail() {
 
   useLayoutEffect(() => {
     nav.setOptions({
-      headerRight: () => <IconButton icon="create-outline" size={40} onPress={() => router.push({ pathname: '/habit/edit', params: { id } })} />,
+      headerRight: () => <IconButton icon="create-outline" size={40} flat onPress={() => router.push({ pathname: '/habit/edit', params: { id } })} />,
     });
   }, [nav, id, t]);
 
