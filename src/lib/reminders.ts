@@ -6,14 +6,17 @@ import type { AppState } from './types';
 import { planReminders } from './reminderPlan';
 import { loadState, saveState } from './storage';
 import { goal, isDone, isLocked, setValue } from './habits';
-import { today } from './dates';
+import { addDays, today } from './dates';
 import { iconText } from './icons';
+import { dayProgress, progressText } from './progress';
 
 export const CHANNEL_ID = 'habit-reminders';
 export const CATEGORY_HABIT = 'habit';
 export const ACTION_DONE = 'done';
 export const ACTION_SNOOZE = 'snooze';
 export const BACKGROUND_TASK = 'sheelam-notification-actions';
+export const PROGRESS_CHANNEL = 'today-progress';
+export const PROGRESS_ID = 'progress';
 
 let setupDone = false;
 
@@ -21,12 +24,11 @@ export async function setupNotifications(): Promise<void> {
   if (setupDone) return;
   setupDone = true;
   Notifications.setNotificationHandler({
-    handleNotification: async () => ({
-      shouldShowBanner: true,
-      shouldShowList: true,
-      shouldPlaySound: true,
-      shouldSetBadge: false,
-    }),
+    handleNotification: async (n) => {
+      // The progress notification updates quietly; never pop it up over the app.
+      const quiet = (n.request.content.data as { type?: string } | undefined)?.type === 'progress';
+      return { shouldShowBanner: !quiet, shouldShowList: true, shouldPlaySound: !quiet, shouldSetBadge: false };
+    },
   });
   if (Platform.OS === 'android') {
     await Notifications.setNotificationChannelAsync(CHANNEL_ID, {
@@ -35,6 +37,15 @@ export async function setupNotifications(): Promise<void> {
       importance: Notifications.AndroidImportance.HIGH,
       vibrationPattern: [0, 180, 120, 180],
       lightColor: '#7C5CFF',
+    });
+    await Notifications.setNotificationChannelAsync(PROGRESS_CHANNEL, {
+      name: "Today's progress",
+      description: 'A silent notification with the percentage of today’s habits done, shown on the lock screen',
+      importance: Notifications.AndroidImportance.DEFAULT,
+      sound: null,
+      enableVibrate: false,
+      showBadge: false,
+      lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
     });
   }
   await Notifications.setNotificationCategoryAsync(CATEGORY_HABIT, [
@@ -87,6 +98,35 @@ async function doSync(state: AppState): Promise<void> {
       trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: n.date, channelId: CHANNEL_ID },
     });
   }
+  await syncProgress(state);
+}
+
+/**
+ * The lock screen progress notification: posted now with today's percentage,
+ * and scheduled again for just after midnight so the new day starts at 0%.
+ */
+async function syncProgress(state: AppState): Promise<void> {
+  if (Platform.OS !== 'android') return;
+  if (!state.settings.lockProgress) {
+    await Notifications.dismissNotificationAsync(PROGRESS_ID).catch(() => undefined);
+    return;
+  }
+  const content = (key: string) => {
+    const t = progressText(dayProgress(state, key));
+    return {
+      title: t.title, body: t.body, sticky: true, autoDismiss: false,
+      data: { type: 'progress', day: key }, color: '#F5B40A',
+    };
+  };
+  const now = today();
+  await Notifications.scheduleNotificationAsync({ identifier: PROGRESS_ID, content: content(now), trigger: { channelId: PROGRESS_CHANNEL } });
+  const next = new Date();
+  next.setHours(24, 0, 5, 0);
+  await Notifications.scheduleNotificationAsync({
+    identifier: `${PROGRESS_ID}-next`,
+    content: content(addDays(now, 1)),
+    trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: next, channelId: PROGRESS_CHANNEL },
+  });
 }
 
 interface ActionPayload {

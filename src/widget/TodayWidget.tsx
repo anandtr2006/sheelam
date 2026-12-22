@@ -53,9 +53,9 @@ function Icon({ habit, p }: { habit: Habit; p: Palette }) {
       style={{ width: S, height: S, borderRadius: 9, backgroundColor: tint(habit.color, p.tile), justifyContent: 'center', alignItems: 'center' }}
     >
       {node ? (
-        <SvgWidget svg={iconSvg(node, habit.color, 17)} style={{ width: 17, height: 17 }} />
+        <SvgWidget svg={iconSvg(node, habit.color, 22)} style={{ width: 22, height: 22 }} />
       ) : (
-        <TextWidget text={habit.emoji} style={{ fontSize: 15 }} />
+        <TextWidget text={habit.emoji} style={{ fontSize: 19 }} />
       )}
     </FlexWidget>
   );

@@ -59,3 +59,19 @@ test('widget: one slot per check-in; tapping fills up to it, tapping a filled on
   const med = createHabit({ name: 'Meditate', emoji: '🪷', color: '#000', kind: 'count', target: 10, unit: 'min' }, DAY, 0);
   assert.equal(slotsOf(med, DAY).count, 1, 'a timed habit with no split is one check-in');
 });
+
+test('lock screen: percentage of today’s habits done', async () => {
+  const { dayProgress, progressText } = await import('../src/lib/progress.ts');
+  const { emptyState, toggle } = await import('../src/lib/habits.ts');
+  const s = emptyState();
+  assert.equal(progressText(dayProgress(s, DAY)).title, 'Today · nothing due');
+  const a = createHabit({ name: 'A', emoji: '📚', color: '#000' }, DAY, 0);
+  const b = createHabit({ name: 'B', emoji: '📚', color: '#000' }, DAY, 1);
+  const c = createHabit({ name: 'C', emoji: '📚', color: '#000' }, DAY, 2);
+  s.habits = [toggle(a, DAY, DAY), b, c];
+  const p = dayProgress(s, DAY);
+  assert.deepEqual(p, { done: 1, total: 3, pct: 33 });
+  assert.equal(progressText(p).title, 'Today · 33% done');
+  s.habits = s.habits.map((h) => (h.id === a.id ? h : toggle(h, DAY, DAY)));
+  assert.equal(progressText(dayProgress(s, DAY)).title, 'Today · 100% done');
+});

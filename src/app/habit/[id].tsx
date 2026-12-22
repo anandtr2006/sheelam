@@ -76,7 +76,7 @@ export default function HabitDetail() {
         style={{ paddingTop: insets.top + 64, paddingHorizontal: 18, paddingBottom: 8, alignItems: 'center', gap: 10 }}
       >
         <View style={[styles.bigIcon, shadow(t, 2), { backgroundColor: tint(habit.color, t.dark ? 0.3 : 0.2, t.card) }]}>
-          <HabitIcon icon={habit.emoji} size={46} color={habit.color} />
+          <HabitIcon icon={habit.emoji} size={56} color={habit.color} />
         </View>
         <Txt variant="title" style={{ textAlign: 'center', fontSize: 26, lineHeight: 32 }}>{habit.name}</Txt>
         <View style={styles.chips}>

@@ -162,7 +162,7 @@ export default function EditHabit() {
       <ScrollView contentContainerStyle={{ paddingHorizontal: 18, paddingTop: 6, paddingBottom: 120, gap: 10 }} keyboardShouldPersistTaps="handled">
         <View style={{ alignItems: 'center', gap: 8, marginBottom: 6 }}>
           <Pressable onPress={() => setPicking(true)} style={[styles.bigIcon, shadow(t, 2), { backgroundColor: tint(color, t.dark ? 0.3 : 0.2, t.card) }]}>
-            <HabitIcon icon={emoji} size={48} color={color} />
+            <HabitIcon icon={emoji} size={58} color={color} />
             <View style={[styles.editBadge, { backgroundColor: t.accent, borderColor: t.bg }]}>
               <Ionicons name="pencil" size={13} color={t.onAccent} />
             </View>

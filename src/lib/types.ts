@@ -84,6 +84,8 @@ export interface Settings {
   nudgeTime: string;
   theme: 'system' | 'light' | 'dark';
   autoUpdate: boolean;
+  /** Keep a silent notification with today's percentage, so it shows on the lock screen. */
+  lockProgress?: boolean;
   lastUpdateCheck?: number;
   /** Release tag the person chose to skip. */
   skippedVersion?: string;

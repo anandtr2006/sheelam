@@ -19,8 +19,17 @@ export function LucideGlyph({ name, size, color }: { name: string; size: number;
   return Icon ? <Icon size={size} color={color} strokeWidth={2} /> : null;
 }
 
-/** `size` is the emoji font size; Lucide icons are drawn a little smaller to match visually. */
+/**
+ * `size` is the base size for the tile it sits in. Both kinds are drawn large so
+ * they fill most of their tile: Lucide icons have built-in padding, so they get a
+ * bit more.
+ */
 export function HabitIcon({ icon, size, color }: { icon: string; size: number; color: string }) {
-  if (isLucide(icon)) return <LucideGlyph name={lucideName(icon)} size={Math.round(size * 0.95)} color={color} />;
-  return <Text style={{ fontSize: size }}>{icon}</Text>;
+  if (isLucide(icon)) return <LucideGlyph name={lucideName(icon)} size={Math.round(size * 1.3)} color={color} />;
+  const fontSize = Math.round(size * 1.25);
+  return (
+    <Text style={{ fontSize, lineHeight: Math.round(fontSize * 1.18), textAlign: 'center', includeFontPadding: false }} allowFontScaling={false}>
+      {icon}
+    </Text>
+  );
 }

@@ -66,7 +66,7 @@ export function HabitRow({ habit, day, onOpenDay }: { habit: Habit; day: DayKey;
     >
       <Sheen radius={24} />
       <View style={[styles.icon, { backgroundColor: tint(habit.color, t.dark ? 0.24 : 0.17, t.card) }]}>
-        <HabitIcon icon={habit.emoji} size={25} color={habit.color} />
+        <HabitIcon icon={habit.emoji} size={30} color={habit.color} />
       </View>
       <View style={{ flex: 1, gap: 3 }}>
         <Txt variant="heading" numberOfLines={1}>{habit.name}</Txt>

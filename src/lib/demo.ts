@@ -21,7 +21,7 @@ export function demoState(theme: 'light' | 'dark'): AppState {
   const water = setValue(fill(createHabit({ name: 'Drink water', emoji: '💧', color: '#38BDF8', kind: 'count', target: 8, unit: 'glasses' }, start, 1), 0.9, 5), t, 5, t);
   const med = toggle(fill(createHabit({ name: 'Meditate', emoji: '🪷', color: '#A78BFA', motivation: 'A calm mind makes better days' }, start, 2), 0.75, 7), t, t);
   const walk = fill(createHabit({ name: 'Morning walk', emoji: '🚶', color: '#5CD67B', reminders: ['07:00'] }, start, 3), 0.7, 11);
-  const gym = fill(createHabit({ name: 'Gym', emoji: '🏋️', color: '#FF6B7D', frequency: { type: 'perWeek', times: 3 } }, start, 4), 0.45, 13);
+  const gym = fill(createHabit({ name: 'Gym', emoji: 'lucide:Dumbbell', color: '#FF6B7D', frequency: { type: 'perWeek', times: 3 } }, start, 4), 0.45, 13);
   const journal = toggle(fill(createHabit({ name: 'Journal', emoji: '✍️', color: '#2DD4BF' }, start, 5), 0.6, 17), t, t);
   let plants = createHabit({ name: 'Water the plants', emoji: '🪴', color: '#A3D65C', frequency: { type: 'interval', every: 3 } }, addDays(t, -2), 6);
   plants = setSkipped(plants, addDays(t, -2), false, t);
