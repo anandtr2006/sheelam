@@ -101,18 +101,23 @@ export const actions = {
     set({ ...state, habits: state.habits.map((h) => ({ ...h, order: order.get(h.id) ?? h.order })) }, { reminders: false });
   },
   toggle(id: string, key: DayKey) {
+    if (H.isLocked(key, today())) return;
     updateHabit(id, (h) => H.toggle(h, key, today()));
   },
   increment(id: string, key: DayKey, by: number) {
+    if (H.isLocked(key, today())) return;
     updateHabit(id, (h) => H.increment(h, key, by, today()));
   },
   setValue(id: string, key: DayKey, value: number) {
+    if (H.isLocked(key, today())) return;
     updateHabit(id, (h) => H.setValue(h, key, value, today()));
   },
   setSkipped(id: string, key: DayKey, skipped: boolean) {
+    if (H.isLocked(key, today())) return;
     updateHabit(id, (h) => H.setSkipped(h, key, skipped, today()));
   },
   setNote(id: string, key: DayKey, note: string) {
+    if (H.isLocked(key, today())) return;
     set({ ...state, habits: state.habits.map((h) => (h.id === id ? H.setNote(h, key, note, today()) : h)) }, { reminders: false });
   },
   updateSettings(patch: Partial<Settings>) {
