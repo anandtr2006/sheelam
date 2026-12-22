@@ -1,7 +1,7 @@
 // Shared update state plus the banner and dialog that offer an update.
 import React, { useEffect, useSyncExternalStore } from 'react';
 import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { checkForUpdate, downloadAndInstall, formatSize, type UpdateInfo } from '../lib/updater';
+import { checkForUpdate, downloadAndInstall, downloadInBrowser, formatSize, type UpdateInfo } from '../lib/updater';
 import { actions, getState } from '../lib/store';
 import { FONTS, useTheme } from '../lib/theme';
 import { Ionicons } from '@expo/vector-icons';
@@ -94,7 +94,7 @@ export function UpdateDialog() {
   if (!open || !info) return null;
   const close = () => setDialog(false);
   return (
-    <Modal visible transparent animationType="fade" onRequestClose={close}>
+    <Modal visible transparent statusBarTranslucent animationType="fade" onRequestClose={close}>
       <View style={styles.backdrop}>
         <View style={[styles.dialog, { backgroundColor: t.sheet, borderColor: t.glassBorder, borderTopColor: t.glassEdge }]}>
           <Sheen radius={28} strength={0.7} />
@@ -108,7 +108,7 @@ export function UpdateDialog() {
               <View style={[styles.bar, { backgroundColor: t.empty }]}>
                 <View style={[styles.fill, { width: `${Math.round(s.progress * 100)}%`, backgroundColor: t.accent }]} />
               </View>
-              <Text style={{ color: t.muted, marginTop: 6 }}>Downloading… {Math.round(s.progress * 100)}%</Text>
+              <Text style={{ color: t.muted, marginTop: 6 }}>Downloading… {Math.round(s.progress * 100)}%{info.size ? ` · ${formatSize(s.progress * info.size)} of ${formatSize(info.size)}` : ''}</Text>
             </View>
           )}
           {s.kind === 'ready' && (
@@ -119,7 +119,24 @@ export function UpdateDialog() {
           {s.kind === 'error' && <Text style={{ color: t.danger, marginTop: 16 }}>{s.message}</Text>}
           <View style={{ gap: 10, marginTop: 18 }}>
             {s.kind !== 'downloading' && (
-              <Button title={s.kind === 'ready' ? 'Open installer again' : 'Update now'} onPress={() => install(info)} />
+              <Button
+                title={s.kind === 'ready' ? 'Open installer again' : s.kind === 'error' ? 'Try again' : 'Update now'}
+                icon={s.kind === 'error' ? 'refresh' : 'download'}
+                onPress={() => install(info)}
+              />
+            )}
+            {(s.kind === 'error' || s.kind === 'downloading') && (
+              <Button
+                title="Download in browser instead"
+                kind="secondary"
+                icon="open-outline"
+                onPress={() => downloadInBrowser(info).catch(() => undefined)}
+              />
+            )}
+            {s.kind === 'error' && (
+              <Text style={{ color: t.muted, fontSize: 13, lineHeight: 18, fontFamily: FONTS.regular }}>
+                After the browser finishes, tap the downloaded file and choose Update. Your habits stay as they are.
+              </Text>
             )}
             <Button
               title="Not now"
@@ -140,7 +157,7 @@ export function UpdateDialog() {
 
 const styles = StyleSheet.create({
   banner: { flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 20, padding: 14 },
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', padding: 24 },
+  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center', padding: 24 },
   dialog: { borderRadius: 28, padding: 22, borderWidth: StyleSheet.hairlineWidth },
   bar: { height: 8, borderRadius: 4, overflow: 'hidden' },
   fill: { height: 8, borderRadius: 4 },
