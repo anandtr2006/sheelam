@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { icons } from 'lucide';
-import { createHabit, isDone, widgetTap } from '../src/lib/habits.ts';
+import { createHabit, isDone, slotsOf, tapSlot, widgetTap } from '../src/lib/habits.ts';
 import { EMOJI_TO_LUCIDE, widgetLucide } from '../src/lib/icons.ts';
 import { bubbleSvg, type IconNode } from '../src/lib/widgetSvg.ts';
 
@@ -40,4 +40,22 @@ test('widget: a tap adds one check-in, caps at the target, and a tap on done und
   let y = createHabit({ name: 'Walk', emoji: '🚶', color: '#000' }, DAY, 0);
   y = widgetTap(y, DAY);
   assert.ok(isDone(y, DAY));
+});
+
+test('widget: one slot per check-in; tapping fills up to it, tapping a filled one empties it', () => {
+  let h = createHabit({ name: 'Push-ups', emoji: '💪', color: '#000', kind: 'count', target: 8, unit: 'reps', step: 3 }, DAY, 0);
+  assert.equal(slotsOf(h, DAY).count, 3);
+  h = tapSlot(h, DAY, 1);
+  assert.equal(h.log[DAY]?.value, 6);
+  assert.deepEqual(slotsOf(h, DAY).fills, [1, 1, 0]);
+  h = tapSlot(h, DAY, 2);
+  assert.equal(h.log[DAY]?.value, 8);
+  assert.ok(isDone(h, DAY));
+  h = tapSlot(h, DAY, 1);
+  assert.equal(h.log[DAY]?.value, 3);
+  const yes = createHabit({ name: 'Walk', emoji: '🚶', color: '#000' }, DAY, 0);
+  assert.equal(slotsOf(yes, DAY).count, 1);
+  assert.ok(isDone(tapSlot(yes, DAY, 0), DAY));
+  const med = createHabit({ name: 'Meditate', emoji: '🪷', color: '#000', kind: 'count', target: 10, unit: 'min' }, DAY, 0);
+  assert.equal(slotsOf(med, DAY).count, 1, 'a timed habit with no split is one check-in');
 });

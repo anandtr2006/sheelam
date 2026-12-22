@@ -1,50 +1,125 @@
-// The "Today" home screen widget: today's habits as icons with progress rings.
-// Tap a habit to check in, tap the header to open Sheelam.
+// The "Today" home screen widget: one row per habit (icon and name), with a
+// circle for each of today's check-ins on the right. Tap a circle to fill it.
 import React from 'react';
-import { FlexWidget, OverlapWidget, SvgWidget, TextWidget } from 'react-native-android-widget';
+import { FlexWidget, SvgWidget, TextWidget } from 'react-native-android-widget';
 import { icons } from 'lucide';
 import type { AppState, Habit } from '../lib/types';
 import { fromKey, MONTHS, WEEKDAY_SHORT } from '../lib/dates';
-import { daySummary, isDone, isSkipped, progress, showsOnDay } from '../lib/habits';
+import { daySummary, goal, isDone, isSkipped, showsOnDay, slotsOf } from '../lib/habits';
 import { widgetLucide } from '../lib/icons';
-import { bubbleSvg, ringSvg, type IconNode } from '../lib/widgetSvg';
+import { barSvg, iconSvg, ringSvg, slotSvg, type IconNode } from '../lib/widgetSvg';
 
 export const WIDGET_NAME = 'Today';
 
 type Hex = `#${string}`;
+type Color = Hex | `rgba(${number}, ${number}, ${number}, ${number})`;
 const LUCIDE = icons as unknown as Record<string, IconNode>;
 
-const DARK = { bg: '#062C31' as Hex, bg2: '#0A3A40' as Hex, text: '#F1F7F5' as Hex, muted: '#8CADA9' as Hex, track: '#1C4D54', fill: '#0D3B41', accent: '#F5B40A', leaf: '#6EDB7E' };
-const LIGHT = { bg: '#FBF8F1' as Hex, bg2: '#F1EBDD' as Hex, text: '#0A2F33' as Hex, muted: '#5F7774' as Hex, track: '#E6DECD', fill: '#FFFFFF', accent: '#E9A800', leaf: '#34B15A' };
+const DARK = { bg: '#062C31' as Hex, bg2: '#0B3D44' as Hex, text: '#F1F7F5' as Hex, muted: '#8CADA9' as Hex, track: '#24575E', tick: '#062C31', accent: '#F5B40A' as Hex, leaf: '#6EDB7E', tile: 0.2 };
+const LIGHT = { bg: '#FBF8F1' as Hex, bg2: '#F1EBDD' as Hex, text: '#0A2F33' as Hex, muted: '#5F7774' as Hex, track: '#DDD4C2', tick: '#FFFFFF', accent: '#C98F00' as Hex, leaf: '#34B15A', tile: 0.16 };
 type Palette = typeof DARK;
 
-const BUBBLE = 46;
-const GAP = 8;
+export const LAYOUT = { pad: 14, header: 40, row: 30, rowGap: 6, icon: 28, slot: 22, slotGap: 5, nameMin: 84 };
 
-function Bubble({ habit, day, p }: { habit: Habit; day: string; p: Palette }) {
-  const done = isDone(habit, day);
-  const skipped = isSkipped(habit, day);
+function tint(hex: string, a: number): Color {
+  const h = hex.replace('#', '');
+  const n = parseInt(h.length === 3 ? h.split('').map((c) => c + c).join('') : h.slice(0, 6), 16);
+  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${a})`;
+}
+
+/** How many slot circles of a size fit on the right of a row. */
+export function slotsThatFit(width: number, size: number = LAYOUT.slot, gap: number = LAYOUT.slotGap): number {
+  const L = LAYOUT;
+  const free = width - L.pad * 2 - L.icon - 8 - L.nameMin;
+  return Math.max(3, Math.floor((free + gap) / (size + gap)));
+}
+
+/** Smaller circles when a habit has a few more check-ins than fit at full size. */
+export const SMALL_SLOT = { size: 16, gap: 4 };
+
+/** How many habit rows fit under the header. */
+export function rowsThatFit(height: number): number {
+  const L = LAYOUT;
+  return Math.max(1, Math.floor((height - L.pad * 2 - L.header + L.rowGap) / (L.row + L.rowGap)));
+}
+
+function Icon({ habit, p }: { habit: Habit; p: Palette }) {
   const name = widgetLucide(habit.emoji);
   const node = name ? LUCIDE[name] : undefined;
-  const svg = bubbleSvg({
-    size: BUBBLE, progress: progress(habit, day), color: habit.color, track: p.track, fill: p.fill,
-    done, skipped, icon: node, doneIconColor: '#062C31',
-  });
+  const S = LAYOUT.icon;
   return (
     <FlexWidget
-      clickAction="CHECK_IN"
-      clickActionData={{ id: habit.id, day }}
-      accessibilityLabel={`${habit.name}${done ? ', done' : ''}`}
-      style={{ width: BUBBLE, height: BUBBLE, marginRight: GAP, marginBottom: GAP }}
+      clickAction="OPEN_APP"
+      style={{ width: S, height: S, borderRadius: 9, backgroundColor: tint(habit.color, p.tile), justifyContent: 'center', alignItems: 'center' }}
     >
-      <OverlapWidget style={{ width: BUBBLE, height: BUBBLE }}>
-        <SvgWidget svg={svg} style={{ width: BUBBLE, height: BUBBLE }} />
-        {!node && (
-          <FlexWidget style={{ width: BUBBLE, height: BUBBLE, justifyContent: 'center', alignItems: 'center' }}>
-            <TextWidget text={habit.emoji} style={{ fontSize: 20, textAlign: 'center' }} />
-          </FlexWidget>
-        )}
-      </OverlapWidget>
+      {node ? (
+        <SvgWidget svg={iconSvg(node, habit.color, 17)} style={{ width: 17, height: 17 }} />
+      ) : (
+        <TextWidget text={habit.emoji} style={{ fontSize: 15 }} />
+      )}
+    </FlexWidget>
+  );
+}
+
+function Slot({ habit, day, i, fill, p, skipped, size = LAYOUT.slot, gap = LAYOUT.slotGap }: {
+  habit: Habit; day: string; i: number; fill: number; p: Palette; skipped: boolean; size?: number; gap?: number;
+}) {
+  const S = size;
+  return (
+    <FlexWidget
+      clickAction="SLOT"
+      clickActionData={{ id: habit.id, day, i }}
+      accessibilityLabel={`${habit.name}, check-in ${i + 1}${fill >= 1 ? ', done' : ''}`}
+      style={{ width: S + gap, height: LAYOUT.row, justifyContent: 'center', alignItems: 'flex-end' }}
+    >
+      <SvgWidget svg={slotSvg({ size: S, fill, color: habit.color, track: p.track, tick: p.tick, skipped })} style={{ width: S, height: S }} />
+    </FlexWidget>
+  );
+}
+
+function Row({ habit, day, p, maxSlots, maxSmall }: { habit: Habit; day: string; p: Palette; maxSlots: number; maxSmall: number }) {
+  const { count, fills } = slotsOf(habit, day);
+  const skipped = isSkipped(habit, day);
+  const done = isDone(habit, day);
+  let right: React.ReactElement;
+  if (count <= maxSlots) {
+    right = (
+      <FlexWidget style={{ flexDirection: 'row', alignItems: 'center' }}>
+        {fills.map((f, i) => <Slot key={i} habit={habit} day={day} i={i} fill={f} p={p} skipped={skipped} />)}
+      </FlexWidget>
+    );
+  } else if (count <= maxSmall) {
+    right = (
+      <FlexWidget style={{ flexDirection: 'row', alignItems: 'center' }}>
+        {fills.map((f, i) => <Slot key={i} habit={habit} day={day} i={i} fill={f} p={p} skipped={skipped} size={SMALL_SLOT.size} gap={SMALL_SLOT.gap} />)}
+      </FlexWidget>
+    );
+  } else {
+    // Too many check-ins for circles: a progress bar, the count, and one circle for the next check-in.
+    const filled = fills.filter((f) => f >= 1).length;
+    const next = done ? count - 1 : Math.min(count - 1, filled);
+    const barW = Math.max(30, (maxSlots - 1) * (LAYOUT.slot + LAYOUT.slotGap) - 44);
+    const value = habit.log[day]?.skipped ? 0 : habit.log[day]?.value ?? 0;
+    right = (
+      <FlexWidget style={{ flexDirection: 'row', alignItems: 'center' }}>
+        <SvgWidget svg={barSvg(barW, 6, value / goal(habit, day), habit.color, p.track)} style={{ width: barW, height: 6 }} />
+        <TextWidget text={`${Math.round(value * 10) / 10}/${goal(habit, day)}`} style={{ fontSize: 11, color: p.muted, fontWeight: '600', marginLeft: 6, marginRight: 2 }} />
+        <Slot habit={habit} day={day} i={next} fill={done ? 1 : 0} p={p} skipped={skipped} />
+      </FlexWidget>
+    );
+  }
+  return (
+    <FlexWidget style={{ width: 'match_parent', height: LAYOUT.row, flexDirection: 'row', alignItems: 'center', marginBottom: LAYOUT.rowGap }}>
+      <Icon habit={habit} p={p} />
+      <FlexWidget clickAction="OPEN_APP" style={{ flex: 1, height: LAYOUT.row, justifyContent: 'center', marginLeft: 8, marginRight: 4 }}>
+        <TextWidget
+          text={habit.name}
+          maxLines={1}
+          truncate="END"
+          style={{ fontSize: 14, fontWeight: '700', color: done || skipped ? p.muted : p.text }}
+        />
+      </FlexWidget>
+      {right}
     </FlexWidget>
   );
 }
@@ -66,31 +141,29 @@ export function TodayWidget({ state, day, width, height, dark }: {
   const d = fromKey(day);
   const allDone = summary.total > 0 && summary.done === summary.total;
 
-  const cols = Math.max(1, Math.floor((width - 28 + GAP) / (BUBBLE + GAP)));
-  const rows = Math.max(1, Math.floor((height - 64 + GAP) / (BUBBLE + GAP)));
-  const room = cols * rows;
-  const shown = habits.length > room ? habits.slice(0, room - 1) : habits;
+  const fit = rowsThatFit(height);
+  const shown = habits.length > fit ? habits.slice(0, Math.max(1, fit - 1)) : habits;
   const extra = habits.length - shown.length;
-  const gridRows: Habit[][] = [];
-  for (let i = 0; i < shown.length; i += cols) gridRows.push(shown.slice(i, i + cols));
+  const maxSlots = slotsThatFit(width);
+  const maxSmall = slotsThatFit(width, SMALL_SLOT.size, SMALL_SLOT.gap);
 
   return (
     <FlexWidget
       style={{
-        width: 'match_parent', height: 'match_parent', borderRadius: 26, padding: 14,
+        width: 'match_parent', height: 'match_parent', borderRadius: 26, padding: LAYOUT.pad,
         backgroundGradient: { from: p.bg2, to: p.bg, orientation: 'TL_BR' },
         flexDirection: 'column',
       }}
     >
-      <FlexWidget clickAction="OPEN_APP" style={{ width: 'match_parent', flexDirection: 'row', alignItems: 'center', marginBottom: 10 }}>
+      <FlexWidget clickAction="OPEN_APP" style={{ width: 'match_parent', height: LAYOUT.header, flexDirection: 'row', alignItems: 'center' }}>
         <FlexWidget style={{ flex: 1, flexDirection: 'column' }}>
-          <TextWidget text={`${WEEKDAY_SHORT[d.getDay()].toUpperCase()} · ${d.getDate()} ${MONTHS[d.getMonth()].slice(0, 3).toUpperCase()}`} style={{ fontSize: 11, color: p.accent as Hex, fontWeight: '700' }} />
+          <TextWidget text={`${WEEKDAY_SHORT[d.getDay()].toUpperCase()} · ${d.getDate()} ${MONTHS[d.getMonth()].slice(0, 3).toUpperCase()}`} style={{ fontSize: 11, color: p.accent, fontWeight: '700', letterSpacing: 0.08 }} />
           <TextWidget
             text={summary.total === 0 ? 'A free day' : allDone ? 'All done 🎉' : `${summary.done} of ${summary.total} done`}
-            style={{ fontSize: 16, color: p.text, fontWeight: '700' }}
+            style={{ fontSize: 17, color: p.text, fontWeight: '700' }}
           />
         </FlexWidget>
-        <SvgWidget svg={ringSvg(30, summary.total ? summary.done / summary.total : 0, allDone ? p.leaf : p.accent, p.track)} style={{ width: 30, height: 30 }} />
+        <SvgWidget svg={ringSvg(28, summary.total ? summary.done / summary.total : 0, allDone ? p.leaf : p.accent, p.track)} style={{ width: 28, height: 28 }} />
       </FlexWidget>
 
       {habits.length === 0 ? (
@@ -98,17 +171,13 @@ export function TodayWidget({ state, day, width, height, dark }: {
           <TextWidget text={state && state.habits.length ? 'Nothing due today. Enjoy it.' : 'Tap to add your first habit'} style={{ fontSize: 13, color: p.muted }} />
         </FlexWidget>
       ) : (
-        <FlexWidget style={{ flexDirection: 'column' }}>
-          {gridRows.map((row, i) => (
-            <FlexWidget key={i} style={{ flexDirection: 'row' }}>
-              {row.map((h) => <Bubble key={h.id} habit={h} day={day} p={p} />)}
-              {i === gridRows.length - 1 && extra > 0 && (
-                <FlexWidget clickAction="OPEN_APP" style={{ width: BUBBLE, height: BUBBLE, borderRadius: BUBBLE / 2, backgroundColor: p.fill as Hex, justifyContent: 'center', alignItems: 'center' }}>
-                  <TextWidget text={`+${extra}`} style={{ fontSize: 14, color: p.muted, fontWeight: '700' }} />
-                </FlexWidget>
-              )}
+        <FlexWidget style={{ width: 'match_parent', flexDirection: 'column' }}>
+          {shown.map((h) => <Row key={h.id} habit={h} day={day} p={p} maxSlots={maxSlots} maxSmall={maxSmall} />)}
+          {extra > 0 && (
+            <FlexWidget clickAction="OPEN_APP" style={{ width: 'match_parent', height: LAYOUT.row, flexDirection: 'row', alignItems: 'center' }}>
+              <TextWidget text={`+${extra} more · open Sheelam`} style={{ fontSize: 12, color: p.muted, fontWeight: '600' }} />
             </FlexWidget>
-          ))}
+          )}
         </FlexWidget>
       )}
     </FlexWidget>

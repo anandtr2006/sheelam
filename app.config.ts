@@ -63,14 +63,14 @@ const config: ExpoConfig = {
       {
         widgets: [
           {
-            // Today's habits as icons with progress rings; tap one to check in.
+            // Today's habits as rows with a circle per check-in; tap a circle to fill it.
             name: 'Today',
             label: 'Sheelam · Today',
-            description: "Today's habits at a glance. Tap an icon to check in.",
+            description: "Today's habits at a glance. Tap a circle to check in.",
             minWidth: '180dp',
-            minHeight: '110dp',
+            minHeight: '150dp',
             targetCellWidth: 4,
-            targetCellHeight: 2,
+            targetCellHeight: 3,
             maxResizeWidth: '600dp',
             maxResizeHeight: '400dp',
             resizeMode: 'horizontal|vertical',
