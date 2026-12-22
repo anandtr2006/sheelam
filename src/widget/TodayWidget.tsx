@@ -19,7 +19,7 @@ const DARK = { bg: '#062C31' as Hex, bg2: '#0B3D44' as Hex, text: '#F1F7F5' as H
 const LIGHT = { bg: '#FBF8F1' as Hex, bg2: '#F1EBDD' as Hex, text: '#0A2F33' as Hex, muted: '#5F7774' as Hex, track: '#DDD4C2', tick: '#FFFFFF', accent: '#C98F00' as Hex, leaf: '#34B15A', tile: 0.16 };
 type Palette = typeof DARK;
 
-export const LAYOUT = { pad: 16, header: 46, headerGap: 8, row: 30, rowGap: 6, icon: 28, slot: 22, slotGap: 5, nameMin: 84 };
+export const LAYOUT = { pad: 16, header: 46, headerGap: 8, minRow: 26, minGap: 4, row: 30, rowGap: 6, icon: 28, slot: 22, slotGap: 5, nameMin: 84 };
 
 function tint(hex: string, a: number): Color {
   const h = hex.replace('#', '');
@@ -40,21 +40,23 @@ export const SMALL_SLOT = { size: 16, gap: 4 };
 /** How many habit rows fit under the header. */
 export function rowsThatFit(height: number): number {
   const L = LAYOUT;
-  return Math.max(1, Math.floor((height - L.pad * 2 - L.header - L.headerGap + L.rowGap) / (L.row + L.rowGap)));
+  // Rows shrink to a compact size before any habit is hidden.
+  return Math.max(1, Math.floor((height - L.pad * 2 - L.header - L.headerGap + L.minGap) / (L.minRow + L.minGap)));
 }
 
 /** Sizes for one row. With few habits, rows grow to fill the widget's height. */
-export interface Sizes { row: number; icon: number; glyph: number; emoji: number; font: number; slot: number; gap: number; scale: number }
+export interface Sizes { row: number; rowGap: number; icon: number; glyph: number; emoji: number; font: number; slot: number; gap: number; scale: number }
 
 export function rowSizes(height: number, rows: number): Sizes {
   const L = LAYOUT;
   const free = height - L.pad * 2 - L.header - L.headerGap;
   const per = rows > 0 ? free / rows : L.row + L.rowGap;
-  const scale = Math.max(1, Math.min(1.7, (per - L.rowGap) / L.row));
+  const gap = per >= L.row + L.rowGap ? L.rowGap : L.minGap;
+  const scale = Math.max(L.minRow / L.row, Math.min(1.7, (per - gap) / L.row));
   // Icons and circles grow most; text grows less so names still fit on narrow widgets.
   const r = (n: number, cap: number) => Math.round(n * Math.min(scale, cap));
   return {
-    row: Math.floor(per - L.rowGap), icon: r(L.icon, 1.4), glyph: r(22, 1.4), emoji: r(19, 1.4),
+    row: Math.floor(per - gap), rowGap: gap, icon: r(L.icon, 1.4), glyph: r(22, 1.4), emoji: r(19, 1.4),
     font: r(14, 1.15), slot: r(L.slot, 1.5), gap: r(L.slotGap, 1.3), scale: Math.min(scale, 1.4),
   };
 }
@@ -127,7 +129,7 @@ function Row({ habit, day, p, width, z }: { habit: Habit; day: string; p: Palett
     );
   }
   return (
-    <FlexWidget style={{ width: 'match_parent', height: z.row, flexDirection: 'row', alignItems: 'center', marginBottom: LAYOUT.rowGap }}>
+    <FlexWidget style={{ width: 'match_parent', height: z.row, flexDirection: 'row', alignItems: 'center', marginBottom: z.rowGap }}>
       <Icon habit={habit} p={p} z={z} />
       <FlexWidget clickAction="OPEN_APP" style={{ flex: 1, height: z.row, justifyContent: 'center', marginLeft: Math.round(10 * Math.min(z.scale, 1.4)), marginRight: 4 }}>
         <TextWidget
