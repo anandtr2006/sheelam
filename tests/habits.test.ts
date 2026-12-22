@@ -8,6 +8,7 @@ import {
   strength, toggle, completionsByMonth, applyInput, splitOptions, stepLabel, stepOf, isLocked,
 } from '../src/lib/habits.ts';
 import type { Habit } from '../src/lib/types.ts';
+import { searchEmoji } from '../src/lib/emojiSearch.ts';
 
 // 2026-12-21 is a Monday. Weeks start on Monday (1) unless a test says otherwise.
 const TODAY = '2026-12-21';
@@ -201,4 +202,12 @@ test('days lock at midnight: only today can be changed', () => {
   assert.equal(isLocked('2026-12-20', TODAY), true); // yesterday
   assert.equal(isLocked('2026-12-01', TODAY), true);
   assert.equal(isLocked('2026-12-22', TODAY), true); // tomorrow
+});
+
+test('emoji search finds icons by word, including partial words', () => {
+  assert.ok(searchEmoji('Rubi').includes('🧩'));
+  assert.ok(searchEmoji('book').includes('📚'));
+  assert.equal(searchEmoji('run')[0], '🏃');
+  assert.deepEqual(searchEmoji('zzqx'), []);
+  assert.deepEqual(searchEmoji('  '), []);
 });

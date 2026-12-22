@@ -1,6 +1,6 @@
 // Bottom sheet for one habit on one day: amount, done, rest day and a note.
 import React, { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import type { DayKey } from '../lib/types';
@@ -9,7 +9,7 @@ import { fromKey, today, WEEKDAY_SHORT, MONTHS } from '../lib/dates';
 import { goal, isDone, isLocked, isSkipped, stepOf } from '../lib/habits';
 import { FONTS, tint, useTheme } from '../lib/theme';
 import { Button, Chip, ToggleRow, Txt } from './ui';
-import { Sheen } from './Glass';
+import { Sheet } from './Sheet';
 import { ProgressRing } from './ProgressRing';
 import { formatAmount } from './HabitRow';
 
@@ -54,12 +54,7 @@ export function DaySheet({ habitId, day, onClose }: { habitId?: string; day: Day
   const steps = step > 1 ? [step, step * 2].filter((s) => s < habit.target) : habit.target <= 20 ? [1, 2, 5] : [Math.round(habit.target / 10), Math.round(habit.target / 4), Math.round(habit.target / 2)];
 
   return (
-    <Modal visible transparent animationType="slide" onRequestClose={close}>
-      <Pressable style={styles.backdrop} onPress={close} />
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <View style={[styles.sheet, { backgroundColor: t.sheet, borderWidth: 1, borderColor: t.glassBorder, borderTopColor: t.glassEdge }]}>
-          <Sheen radius={30} strength={0.7} />
-          <View style={[styles.handle, { backgroundColor: t.empty }]} />
+    <Sheet onClose={close} style={{ gap: 4 }}>
           <View style={styles.head}>
             <View style={[styles.icon, { backgroundColor: tint(habit.color, t.dark ? 0.24 : 0.17, t.card) }]}>
               <Text style={{ fontSize: 26 }}>{habit.emoji}</Text>
@@ -158,9 +153,7 @@ export function DaySheet({ habitId, day, onClose }: { habitId?: string; day: Day
           <View style={{ height: 14 }} />
           <Button title="Done" kind="secondary" onPress={close} />
           </>)}
-        </View>
-      </KeyboardAvoidingView>
-    </Modal>
+    </Sheet>
   );
 }
 

@@ -94,9 +94,9 @@ export function UpdateDialog() {
   if (!open || !info) return null;
   const close = () => setDialog(false);
   return (
-    <Modal visible transparent statusBarTranslucent animationType="fade" onRequestClose={close}>
+    <Modal visible transparent statusBarTranslucent navigationBarTranslucent animationType="fade" onRequestClose={close}>
       <View style={styles.backdrop}>
-        <View style={[styles.dialog, { backgroundColor: t.sheet, borderColor: t.glassBorder, borderTopColor: t.glassEdge }]}>
+        <View style={[styles.dialog, { backgroundColor: t.sheet, borderColor: t.glassBorder }]}>
           <Sheen radius={28} strength={0.7} />
           <Text style={{ color: t.text, fontSize: 22, fontFamily: FONTS.heavy }}>Update to {info.version}</Text>
           <Text style={{ color: t.muted, marginBottom: 12, fontFamily: FONTS.regular }}>{formatSize(info.size)} · your habits stay as they are</Text>
@@ -158,7 +158,7 @@ export function UpdateDialog() {
 const styles = StyleSheet.create({
   banner: { flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 20, padding: 14 },
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center', padding: 24 },
-  dialog: { borderRadius: 28, padding: 22, borderWidth: StyleSheet.hairlineWidth },
+  dialog: { borderRadius: 28, padding: 22, borderWidth: 1, overflow: 'hidden' },
   bar: { height: 8, borderRadius: 4, overflow: 'hidden' },
   fill: { height: 8, borderRadius: 4 },
 });

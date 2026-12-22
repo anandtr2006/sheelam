@@ -1,6 +1,6 @@
 {
   "name": "sheelam",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "main": "index.ts",
   "dependencies": {
     "@expo-google-fonts/plus-jakarta-sans": "^0.4.2",
