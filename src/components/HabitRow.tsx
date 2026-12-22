@@ -5,12 +5,13 @@ import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import type { DayKey, Habit } from '../lib/types';
 import { actions, useAppState } from '../lib/store';
-import { currentStreak, frequencyLabel, isDone, isLocked, isSkipped, progress, stepOf, weekCount } from '../lib/habits';
+import { currentStreak, frequencyLabel, goal, isDone, isLocked, isSkipped, progress, stepOf, weekCount } from '../lib/habits';
 import { FONTS, glass, tint, useTheme } from '../lib/theme';
 import { Sheen } from './Glass';
 import { today } from '../lib/dates';
 import { CheckButton } from './CheckButton';
 import { Txt } from './ui';
+import { HabitIcon } from './HabitIcon';
 
 export function formatAmount(n: number): string {
   if (n >= 10000) return `${(n / 1000).toFixed(n % 1000 === 0 ? 0 : 1)}k`;
@@ -26,28 +27,29 @@ export function HabitRow({ habit, day, onOpenDay }: { habit: Habit; day: DayKey;
   const streak = currentStreak(habit, day <= today() ? day : today(), settings.weekStart);
   const value = skipped ? 0 : habit.log[day]?.value ?? 0;
   const step = stepOf(habit);
+  const target = goal(habit, day);
   const locked = isLocked(day, today());
 
   let detail: string;
   if (skipped) detail = 'Rest day';
   else if (habit.kind === 'count') {
-    detail = `${formatAmount(value)} / ${formatAmount(habit.target)} ${habit.unit}`;
-    if (step < habit.target && step !== 1) detail += ` · ${formatAmount(step)} a tap`;
+    detail = `${formatAmount(value)} / ${formatAmount(target)} ${habit.unit}`;
+    if (step < target && step !== 1) detail += ` · ${formatAmount(step)} a tap`;
   }
   else if (habit.frequency.type === 'perWeek') detail = `${weekCount(habit, day, settings.weekStart)} of ${habit.frequency.times} this week`;
   else detail = frequencyLabel(habit.frequency);
 
   const onCheck = () => {
     if (locked) return onOpenDay(habit.id);
-    if (habit.kind === 'count' && !done && habit.target / step > 20) return onOpenDay(habit.id);
+    if (habit.kind === 'count' && !done && target / step > 20) return onOpenDay(habit.id);
     if (habit.kind === 'count' && !done) actions.increment(habit.id, day, step);
     else actions.toggle(habit.id, day);
-    const finishing = !done && (habit.kind === 'check' || value + step >= habit.target);
+    const finishing = !done && (habit.kind === 'check' || value + step >= target);
     if (finishing) Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     else Haptics.selectionAsync();
   };
 
-  const label = habit.kind === 'count' && !done && value > 0 && habit.target <= 99 ? `${formatAmount(value)}/${habit.target}` : undefined;
+  const label = habit.kind === 'count' && !done && value > 0 && target <= 99 ? `${formatAmount(value)}/${target}` : undefined;
 
   return (
     <Pressable
@@ -64,7 +66,7 @@ export function HabitRow({ habit, day, onOpenDay }: { habit: Habit; day: DayKey;
     >
       <Sheen radius={24} />
       <View style={[styles.icon, { backgroundColor: tint(habit.color, t.dark ? 0.24 : 0.17, t.card) }]}>
-        <Text style={{ fontSize: 25 }}>{habit.emoji}</Text>
+        <HabitIcon icon={habit.emoji} size={25} color={habit.color} />
       </View>
       <View style={{ flex: 1, gap: 3 }}>
         <Txt variant="heading" numberOfLines={1}>{habit.name}</Txt>

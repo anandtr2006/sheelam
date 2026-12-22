@@ -8,7 +8,8 @@
 // reminder, which is what makes the nudges feel smart instead of naggy.
 import type { AppState, DayKey, Habit } from './types.ts';
 import { addDays, atTime, toKey } from './dates.ts';
-import { needsAction } from './habits.ts';
+import { needsAction, targetOn } from './habits.ts';
+import { iconText } from './icons.ts';
 
 export interface PlannedNotification {
   id: string;
@@ -35,9 +36,9 @@ function pick<T>(list: T[], seed: string): T {
 }
 
 function reminderText(h: Habit, day: DayKey): { title: string; body: string } {
-  const amount = h.kind === 'count' ? ` · ${h.target} ${h.unit}`.trimEnd() : '';
+  const amount = h.kind === 'count' ? ` · ${targetOn(h, day)} ${h.unit}`.trimEnd() : '';
   return {
-    title: `${h.emoji} ${h.name}${amount}`,
+    title: `${iconText(h.emoji)} ${h.name}${amount}`.trim(),
     body: h.motivation ? `Remember why: ${h.motivation}` : pick(REMINDER_LINES, h.id + day),
   };
 }
@@ -66,7 +67,7 @@ export function planReminders(state: AppState, now: Date, horizonDays = 14): Pla
     const nudged = pending.filter((h) => h.nudge);
     const nudgeAt = atTime(day, settings.nudgeTime);
     if (nudged.length > 0 && nudgeAt > now) {
-      const names = nudged.map((h) => `${h.emoji} ${h.name}`);
+      const names = nudged.map((h) => `${iconText(h.emoji)} ${h.name}`.trim());
       const single = nudged.length === 1;
       out.push({
         id: `n:${day}`,

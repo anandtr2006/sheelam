@@ -83,7 +83,7 @@ export const actions = {
     return habit;
   },
   editHabit(id: string, input: H.HabitInput) {
-    updateHabit(id, (h) => H.applyInput(h, input));
+    updateHabit(id, (h) => H.applyInput(h, input, today()));
   },
   deleteHabit(id: string) {
     set({ ...state, habits: state.habits.filter((h) => h.id !== id) });

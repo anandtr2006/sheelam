@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { actions, useAppState, useHabit } from '../../lib/store';
 import {
   bestStreak, completionRate, completionsByMonth, currentStreak, frequencyLabel, strength, streakLabel, totalCompletions,
-  isTimeUnit, stepLabel, stepOf,
+  isTimeUnit, stepLabel, stepOf, targetOn, growthLabel, nextGrowth,
 } from '../../lib/habits';
 import { formatTime, today } from '../../lib/dates';
 import { FONTS, shadow, tint, useTheme } from '../../lib/theme';
@@ -17,6 +17,7 @@ import { Bars, Heatmap, MonthCalendar, habitHeatValue, monthLabel } from '../../
 import { DaySheet, dayLabel } from '../../components/DaySheet';
 import { ProgressRing } from '../../components/ProgressRing';
 import { Button, Card, IconButton, SectionHeader, StatTile, Txt } from '../../components/ui';
+import { HabitIcon } from '../../components/HabitIcon';
 
 function strengthWord(s: number): string {
   if (s >= 85) return 'Rock solid';
@@ -55,9 +56,14 @@ export default function HabitDetail() {
   const months = completionsByMonth(habit, todayKey, 6).map((m) => ({ label: monthLabel(m.month), value: m.count }));
   const chips = [
     { icon: 'repeat' as const, text: frequencyLabel(habit.frequency) },
-    ...(habit.kind === 'count' ? [{ icon: 'flag' as const, text: `${habit.target} ${habit.unit} a day` }] : []),
+    ...(habit.kind === 'count' ? [{ icon: 'flag' as const, text: `${targetOn(habit, todayKey)} ${habit.unit} a day` }] : []),
+    ...(habit.kind === 'count' && habit.growth ? [{ icon: 'trending-up' as const, text: growthLabel(habit.growth, habit.unit) }] : []),
     ...(habit.kind === 'count' && stepOf(habit) < habit.target && (stepOf(habit) > 1 || isTimeUnit(habit.unit))
       ? [{ icon: 'apps' as const, text: stepLabel(habit.target, stepOf(habit), habit.unit) }] : []),
+    ...(() => {
+      const n = habit.kind === 'count' ? nextGrowth(habit, todayKey) : null;
+      return n ? [{ icon: 'arrow-up-circle' as const, text: `${n.target} from ${dayLabel(n.day)}` }] : [];
+    })(),
     ...habit.reminders.map((r) => ({ icon: 'notifications' as const, text: formatTime(r) })),
   ];
 
@@ -70,7 +76,7 @@ export default function HabitDetail() {
         style={{ paddingTop: insets.top + 64, paddingHorizontal: 18, paddingBottom: 8, alignItems: 'center', gap: 10 }}
       >
         <View style={[styles.bigIcon, shadow(t, 2), { backgroundColor: tint(habit.color, t.dark ? 0.3 : 0.2, t.card) }]}>
-          <Text style={{ fontSize: 46 }}>{habit.emoji}</Text>
+          <HabitIcon icon={habit.emoji} size={46} color={habit.color} />
         </View>
         <Txt variant="title" style={{ textAlign: 'center', fontSize: 26, lineHeight: 32 }}>{habit.name}</Txt>
         <View style={styles.chips}>

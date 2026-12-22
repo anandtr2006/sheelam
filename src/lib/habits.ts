@@ -1,7 +1,7 @@
 // Pure habit logic: no React, no storage, no device APIs. Unit-tested in tests/.
-import type { AppState, DayEntry, DayKey, Frequency, Habit, Settings } from './types.ts';
+import type { AppState, DayEntry, DayKey, Frequency, Growth, Habit, Settings, TargetPlan } from './types.ts';
 import {
-  addDays, daysBetween, lastNDays, startOfWeek, weekday, WEEKDAY_SHORT,
+  addDays, daysBetween, fromKey, lastNDays, startOfWeek, weekday, WEEKDAY_SHORT,
 } from './dates.ts';
 
 type WeekStart = 0 | 1;
@@ -34,6 +34,8 @@ export interface HabitInput {
   unit?: string;
   /** Amount added per check-in for a count habit. */
   step?: number;
+  /** Grow the daily target over time; null turns growth off. */
+  growth?: Growth | null;
   frequency?: Frequency;
   reminders?: string[];
   nudge?: boolean;
@@ -64,7 +66,26 @@ export function cleanFrequency(f: Frequency | undefined): Frequency {
 
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 
-export function applyInput(base: Habit, input: HabitInput): Habit {
+export function cleanGrowth(g: Growth | null | undefined, target: number): Growth | undefined {
+  if (!g) return undefined;
+  const by = Math.round(Number(g.by) * 100) / 100;
+  const every = Math.round(Number(g.every));
+  if (!(by > 0) || !(every >= 1 && every <= 365)) return undefined;
+  const per = g.per === 'day' || g.per === 'month' ? g.per : 'week';
+  const max = g.max !== undefined && Number(g.max) > target ? Math.round(Number(g.max)) : undefined;
+  return { by, every, per, ...(max !== undefined ? { max } : {}) };
+}
+
+function sameGrowth(a: Growth | undefined, b: Growth | undefined): boolean {
+  return JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+}
+
+/**
+ * Apply edits. With `todayKey`, a change to the target or its growth starts a
+ * new plan today and keeps the old one for the days before, so history and
+ * streaks are still judged by the goal each day had.
+ */
+export function applyInput(base: Habit, input: HabitInput, todayKey?: DayKey): Habit {
   const name = (input.name ?? '').trim();
   if (!name) throw new Error('Give your habit a name');
   const kind = input.kind ?? base.kind;
@@ -72,6 +93,19 @@ export function applyInput(base: Habit, input: HabitInput): Habit {
   const unit = kind === 'count' ? (input.unit ?? base.unit).trim() : '';
   const wanted = input.step ?? (input.target !== undefined || input.unit !== undefined ? undefined : base.step);
   const step = kind === 'count' ? cleanStep(wanted, target, unit) : undefined;
+  const growth = kind === 'count' ? cleanGrowth(input.growth === undefined ? base.growth : input.growth, target) : undefined;
+  let pastTargets = base.pastTargets;
+  let targetSince = base.targetSince;
+  const changed = kind !== base.kind || target !== base.target || !sameGrowth(growth, base.growth);
+  if (todayKey && changed) {
+    const since = base.targetSince ?? base.createdAt;
+    if (since < todayKey) {
+      const old: TargetPlan = { target: base.kind === 'count' ? base.target : 1, since, until: todayKey };
+      if (base.kind === 'count' && base.growth) old.growth = base.growth;
+      pastTargets = [...(base.pastTargets ?? []), old];
+    }
+    targetSince = todayKey;
+  }
   const reminders = [...new Set((input.reminders ?? base.reminders).filter((t) => TIME_RE.test(t)))].sort();
   return {
     ...base,
@@ -84,6 +118,9 @@ export function applyInput(base: Habit, input: HabitInput): Habit {
     target,
     unit,
     step,
+    growth,
+    targetSince,
+    pastTargets,
     frequency: cleanFrequency(input.frequency ?? base.frequency),
     reminders,
     nudge: input.nudge ?? base.nudge,
@@ -167,16 +204,74 @@ export function stepLabel(target: number, step: number, unit: string): string {
 
 // ---------------------------------------------------------------- one day
 
-export function goal(habit: Habit): number {
-  return habit.kind === 'count' ? habit.target : 1;
+// ---------------------------------------------------------------- growing targets
+
+function periodsBetween(from: DayKey, to: DayKey, g: Growth): number {
+  const days = daysBetween(from, to);
+  if (days <= 0) return 0;
+  if (g.per === 'day') return Math.floor(days / g.every);
+  if (g.per === 'week') return Math.floor(days / (7 * g.every));
+  const a = fromKey(from);
+  const b = fromKey(to);
+  let months = (b.getFullYear() - a.getFullYear()) * 12 + (b.getMonth() - a.getMonth());
+  if (b.getDate() < a.getDate()) months -= 1;
+  return Math.floor(Math.max(0, months) / g.every);
 }
 
-export function entryDone(habit: Habit, e: DayEntry | undefined): boolean {
-  return !!e && !e.skipped && e.value >= goal(habit);
+/** The plan (target and growth) that applied on a day. */
+export function planOn(habit: Habit, key: DayKey): { target: number; growth?: Growth; since: DayKey } {
+  for (const p of habit.pastTargets ?? []) {
+    if (key >= p.since && key < p.until) return p;
+  }
+  const since = habit.targetSince ?? habit.createdAt;
+  if (key < since && habit.pastTargets?.length) {
+    // Before the first recorded plan: use the oldest one.
+    const first = [...habit.pastTargets].sort((x, y) => (x.since < y.since ? -1 : 1))[0];
+    return first;
+  }
+  return { target: habit.target, growth: habit.growth, since };
+}
+
+/** The daily target on a given day, after any growth. */
+export function targetOn(habit: Habit, key: DayKey): number {
+  const p = planOn(habit, key);
+  if (!p.growth) return p.target;
+  const grown = p.target + p.growth.by * periodsBetween(p.since, key, p.growth);
+  const capped = p.growth.max !== undefined ? Math.min(p.growth.max, grown) : grown;
+  return Math.round(capped * 100) / 100;
+}
+
+/** When and to what the target grows next, or null when it doesn't. */
+export function nextGrowth(habit: Habit, key: DayKey): { day: DayKey; target: number } | null {
+  const p = planOn(habit, key);
+  const g = p.growth;
+  if (!g) return null;
+  const now = targetOn(habit, key);
+  if (g.max !== undefined && now >= g.max) return null;
+  // Walk forward to the first day whose target is higher (at most ~1 year of days).
+  for (let i = 1; i <= 400; i++) {
+    const d = addDays(key, i);
+    if (targetOn(habit, d) > now) return { day: d, target: targetOn(habit, d) };
+  }
+  return null;
+}
+
+export function growthLabel(g: Growth, unit: string): string {
+  const u = unit ? ` ${unit}` : '';
+  const period = g.every === 1 ? g.per : `${g.every} ${g.per}s`;
+  return `+${g.by}${u} every ${period}${g.max !== undefined ? `, up to ${g.max}` : ''}`;
+}
+
+export function goal(habit: Habit, key: DayKey): number {
+  return habit.kind === 'count' ? targetOn(habit, key) : 1;
+}
+
+export function entryDone(habit: Habit, e: DayEntry | undefined, key: DayKey): boolean {
+  return !!e && !e.skipped && e.value >= goal(habit, key);
 }
 
 export function isDone(habit: Habit, key: DayKey): boolean {
-  return entryDone(habit, habit.log[key]);
+  return entryDone(habit, habit.log[key], key);
 }
 
 export function isSkipped(habit: Habit, key: DayKey): boolean {
@@ -187,7 +282,7 @@ export function isSkipped(habit: Habit, key: DayKey): boolean {
 export function progress(habit: Habit, key: DayKey): number {
   const e = habit.log[key];
   if (!e || e.skipped) return 0;
-  return Math.min(1, e.value / goal(habit));
+  return Math.min(1, e.value / goal(habit, key));
 }
 
 /** Completions in the week that contains `key`. */
@@ -249,8 +344,8 @@ function withEntry(habit: Habit, key: DayKey, entry: DayEntry | undefined, today
 /** Tap: done ↔ not done. For a count habit, tapping fills it to the target or clears it. */
 export function toggle(habit: Habit, key: DayKey, todayKey: DayKey): Habit {
   const e = habit.log[key];
-  const done = entryDone(habit, e);
-  return withEntry(habit, key, { ...e, skipped: false, value: done ? 0 : goal(habit) }, todayKey);
+  const done = entryDone(habit, e, key);
+  return withEntry(habit, key, { ...e, skipped: false, value: done ? 0 : goal(habit, key) }, todayKey);
 }
 
 export function setValue(habit: Habit, key: DayKey, value: number, todayKey: DayKey): Habit {
@@ -407,7 +502,7 @@ export function completionRate(habit: Habit, todayKey: DayKey, weekStart: WeekSt
 }
 
 export function totalCompletions(habit: Habit): number {
-  return Object.values(habit.log).filter((e) => entryDone(habit, e)).length;
+  return Object.entries(habit.log).filter(([k, e]) => entryDone(habit, e, k)).length;
 }
 
 /** Completions in each of the last `months` calendar months, oldest first. */
@@ -417,7 +512,7 @@ export function completionsByMonth(habit: Habit, todayKey: DayKey, months = 6): 
   for (let i = months - 1; i >= 0; i--) {
     const d = new Date(y, m - 1 - i, 1);
     const prefix = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-    const count = Object.entries(habit.log).filter(([k, e]) => k.startsWith(prefix) && entryDone(habit, e)).length;
+    const count = Object.entries(habit.log).filter(([k, e]) => k.startsWith(prefix) && entryDone(habit, e, k)).length;
     out.push({ month: prefix, count });
   }
   return out;
@@ -499,6 +594,7 @@ export function parseBackup(raw: unknown, todayKey: DayKey): AppState {
         target: typeof h.target === 'number' ? h.target : 1,
         unit: typeof h.unit === 'string' ? h.unit : '',
         step: typeof h.step === 'number' ? h.step : undefined,
+        growth: h.growth && typeof h.growth === 'object' ? h.growth : undefined,
         frequency,
         reminders: Array.isArray(h.reminders) ? h.reminders : [],
         nudge: h.nudge !== false,
@@ -506,6 +602,8 @@ export function parseBackup(raw: unknown, todayKey: DayKey): AppState {
       id: typeof h.id === 'string' && h.id ? h.id : base.id,
       createdAt: first && first < createdAt ? first : createdAt,
       archived: !!h.archived,
+      targetSince: typeof h.targetSince === 'string' ? h.targetSince : undefined,
+      pastTargets: Array.isArray(h.pastTargets) ? h.pastTargets.filter((p) => p && typeof p.target === 'number' && typeof p.since === 'string' && typeof p.until === 'string') : undefined,
       order: typeof h.order === 'number' ? h.order : i,
       log,
     };

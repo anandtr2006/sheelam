@@ -16,6 +16,24 @@ export type HabitKind =
   /** Measured: done when the day's value reaches `target` (glasses, pages, minutes…). */
   | 'count';
 
+export interface Growth {
+  /** Added to the daily target each period. */
+  by: number;
+  /** Length of a period, in `per` units. */
+  every: number;
+  per: 'day' | 'week' | 'month';
+  /** Stop growing at this target. */
+  max?: number;
+}
+
+/** A target that applied from `since` up to (not including) `until`. */
+export interface TargetPlan {
+  target: number;
+  growth?: Growth;
+  since: DayKey;
+  until: DayKey;
+}
+
 export interface DayEntry {
   /** 1 for a done check habit; the amount for a count habit. */
   value: number;
@@ -40,6 +58,12 @@ export interface Habit {
    * 10 minute block, 2 × 5 or 5 × 2. Older habits don't have it; see stepOf().
    */
   step?: number;
+  /** Optional: the daily target grows over time (8 push-ups, +1 every week). */
+  growth?: Growth;
+  /** Day the current target and growth took effect. Missing means since createdAt. */
+  targetSince?: DayKey;
+  /** Earlier targets, so past days keep being judged by the goal they had then. */
+  pastTargets?: TargetPlan[];
   frequency: Frequency;
   /** Reminder times as "HH:MM", 24-hour. */
   reminders: string[];

@@ -16,6 +16,7 @@ import { DaySheet } from '../../components/DaySheet';
 import { ProgressRing } from '../../components/ProgressRing';
 import { UpdateBanner } from '../../components/UpdatePrompt';
 import { Button, IconButton, SectionHeader, Txt } from '../../components/ui';
+import { HabitIcon } from '../../components/HabitIcon';
 
 function greeting(): string {
   const h = new Date().getHours();
@@ -205,7 +206,7 @@ export default function Today() {
                 <View style={styles.notTodayWrap}>
                   {notToday.map((h) => (
                     <Pressable key={h.id} onPress={() => router.push(`/habit/${h.id}`)} style={[styles.notTodayChip, glass(t), { boxShadow: 'none' }]}>
-                      <Text style={{ fontSize: 15 }}>{h.emoji}</Text>
+                      <HabitIcon icon={h.emoji} size={15} color={h.color} />
                       <Txt variant="caption" style={{ fontFamily: FONTS.medium }}>{h.name}</Txt>
                     </Pressable>
                   ))}

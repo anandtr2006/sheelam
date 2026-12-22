@@ -8,13 +8,15 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Frequency, HabitKind } from '../../lib/types';
 import { actions, useHabit } from '../../lib/store';
 import { CATEGORIES, TEMPLATES } from '../../lib/templates';
-import { defaultStep, splitOptions, stepLabel } from '../../lib/habits';
+import { cleanGrowth, defaultStep, growthLabel, splitOptions, stepLabel, targetOn } from '../../lib/habits';
+import { today } from '../../lib/dates';
 import { FONTS, HABIT_COLORS, glass, shadow, tint, useTheme } from '../../lib/theme';
 import { Backdrop, Sheen } from '../../components/Glass';
 import { formatTime, WEEKDAY_SHORT } from '../../lib/dates';
 import { askPermission } from '../../lib/reminders';
 import { Button, Card, Chip, Divider, Field, SectionHeader, ToggleRow, Txt } from '../../components/ui';
 import { EmojiPicker } from '../../components/EmojiPicker';
+import { HabitIcon } from '../../components/HabitIcon';
 
 type FreqType = Frequency['type'];
 
@@ -58,7 +60,15 @@ export default function EditHabit() {
   const [category, setCategory] = useState(src?.category ?? 'Other');
   const [motivation, setMotivation] = useState(src?.motivation ?? '');
   const [kind, setKind] = useState<HabitKind>(src?.kind ?? 'check');
-  const [target, setTarget] = useState(String(src?.kind === 'count' ? src.target : 10));
+  // A growing habit shows today's target; saving it unchanged keeps the original plan.
+  const currentTarget = existing && existing.kind === 'count' ? targetOn(existing, today()) : src?.kind === 'count' ? src.target : 10;
+  const [target, setTarget] = useState(String(currentTarget));
+  const g0 = src && 'growth' in src ? src.growth ?? undefined : undefined;
+  const [growOn, setGrowOn] = useState(!!g0);
+  const [growBy, setGrowBy] = useState(String(g0?.by ?? 1));
+  const [growEvery, setGrowEvery] = useState(String(g0?.every ?? 1));
+  const [growPer, setGrowPer] = useState<'day' | 'week' | 'month'>(g0?.per ?? 'week');
+  const [growMax, setGrowMax] = useState(g0?.max !== undefined ? String(g0.max) : '');
   const [unit, setUnit] = useState(src?.unit || 'min');
   const [step, setStep] = useState(src?.kind === 'count' && src.step ? String(src.step) : '');
   const f0 = src?.frequency ?? { type: 'daily' as const };
@@ -97,12 +107,30 @@ export default function EditHabit() {
   const targetNum = Math.max(1, Math.round(Number(target.replace(',', '.')) || 1));
   const stepNum = Math.min(targetNum, Number(step.replace(',', '.')) || defaultStep(targetNum, unit));
   const splits = splitOptions(targetNum);
+  const growth = growOn
+    ? cleanGrowth({
+        by: Number(growBy.replace(',', '.')) || 0,
+        every: Number(growEvery) || 0,
+        per: growPer,
+        max: growMax.trim() ? Number(growMax) : undefined,
+      }, targetNum)
+    : undefined;
 
   const save = async () => {
     const input = {
       name, emoji, color, category, motivation, kind,
       target: targetNum, unit, step: Number(step.replace(',', '.')) || undefined, frequency, reminders, nudge,
+      growth: growth ?? null,
     };
+    // Unchanged growing target: keep the original starting point so growth stays on schedule.
+    if (existing && existing.kind === 'count' && kind === 'count' && targetNum === currentTarget
+      && JSON.stringify(growth ?? null) === JSON.stringify(existing.growth ?? null)) {
+      input.target = existing.target;
+    }
+    if (growOn && !growth) {
+      Alert.alert('Almost there', 'Set how much to add and how often, or turn off “Increase over time”.');
+      return;
+    }
     try {
       if (existing) actions.editHabit(existing.id, input);
       else actions.addHabit(input);
@@ -134,12 +162,12 @@ export default function EditHabit() {
       <ScrollView contentContainerStyle={{ paddingHorizontal: 18, paddingTop: 6, paddingBottom: 120, gap: 10 }} keyboardShouldPersistTaps="handled">
         <View style={{ alignItems: 'center', gap: 8, marginBottom: 6 }}>
           <Pressable onPress={() => setPicking(true)} style={[styles.bigIcon, shadow(t, 2), { backgroundColor: tint(color, t.dark ? 0.3 : 0.2, t.card) }]}>
-            <Text style={{ fontSize: 48 }}>{emoji}</Text>
+            <HabitIcon icon={emoji} size={48} color={color} />
             <View style={[styles.editBadge, { backgroundColor: t.accent, borderColor: t.bg }]}>
               <Ionicons name="pencil" size={13} color={t.onAccent} />
             </View>
           </Pressable>
-          <Txt variant="caption">Tap to pick any emoji</Txt>
+          <Txt variant="caption">Tap to pick an emoji or icon</Txt>
         </View>
 
         <Field value={name} onChangeText={setName} placeholder="Habit name, e.g. Read before bed" autoFocus={!src} maxLength={60}
@@ -158,7 +186,7 @@ export default function EditHabit() {
         <SectionHeader title="Goal" />
         <Card style={{ gap: 14 }}>
           <View style={styles.segment}>
-            {([['check', 'Yes or no', 'checkmark-circle'], ['count', 'An amount', 'speedometer']] as const).map(([k, label, icon]) => {
+            {([['check', 'Yes or no', 'checkmark-circle'], ['count', 'Count or time', 'speedometer']] as const).map(([k, label, icon]) => {
               const on = kind === k;
               return (
                 <Pressable key={k} onPress={() => setKind(k)} style={[styles.segBtn, { backgroundColor: on ? color + '33' : t.glass, borderColor: on ? color : t.glassBorder }]}>
@@ -176,6 +204,7 @@ export default function EditHabit() {
           )}
           {kind === 'count' && (
             <View style={{ gap: 10 }}>
+              <Txt variant="caption">Count anything (push-ups, glasses, pages) or time it with a unit like min.</Txt>
               <Txt variant="label">Each check-in</Txt>
               <View style={styles.wrap}>
                 {splits.map((s) => (
@@ -193,6 +222,38 @@ export default function EditHabit() {
                   ? 'One tap completes the day.'
                   : `Each tap on the circle adds ${stepNum}${unit ? ` ${unit}` : ''}. ${Math.ceil(targetNum / stepNum)} taps complete the day.`}
               </Txt>
+            </View>
+          )}
+          {kind === 'count' && (
+            <View style={{ gap: 10 }}>
+              <Divider />
+              <ToggleRow
+                icon="trending-up"
+                iconColor={color}
+                title="Increase over time"
+                subtitle="Optional. Grow the target step by step."
+                value={growOn}
+                onChange={setGrowOn}
+              />
+              {growOn && (
+                <View style={{ gap: 10 }}>
+                  <View style={{ flexDirection: 'row', gap: 10 }}>
+                    <View style={{ flex: 1 }}><Field label={`Add${unit ? ` (${unit})` : ''}`} value={growBy} onChangeText={setGrowBy} keyboardType="decimal-pad" /></View>
+                    <View style={{ flex: 1 }}><Field label="Every" value={growEvery} onChangeText={setGrowEvery} keyboardType="number-pad" /></View>
+                  </View>
+                  <View style={styles.wrap}>
+                    {(['day', 'week', 'month'] as const).map((p) => (
+                      <Chip key={p} label={Number(growEvery) > 1 ? `${p}s` : p} selected={growPer === p} color={color} onPress={() => setGrowPer(p)} />
+                    ))}
+                  </View>
+                  <Field label="Stop at (optional)" value={growMax} onChangeText={setGrowMax} keyboardType="number-pad" placeholder="No limit" />
+                  <Txt variant="caption">
+                    {growth
+                      ? `Starts at ${targetNum}${unit ? ` ${unit}` : ''} a day, then ${growthLabel(growth, unit)}. Past days keep the target they had.`
+                      : 'Enter how much to add and how often.'}
+                  </Txt>
+                </View>
+              )}
             </View>
           )}
         </Card>
