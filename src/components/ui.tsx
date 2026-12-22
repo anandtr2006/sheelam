@@ -87,13 +87,17 @@ export function Button({ title, onPress, kind = 'primary', color, icon, disabled
   );
 }
 
-export function IconButton({ icon, onPress, size = 44 }: { icon: IconName; onPress: () => void; size?: number }) {
+/**
+ * Round glass button. Pass `flat` when it sits in the native header: the header
+ * clips its items to a square, which cuts the soft drop shadow into a box.
+ */
+export function IconButton({ icon, onPress, size = 44, flat = false }: { icon: IconName; onPress: () => void; size?: number; flat?: boolean }) {
   const t = useTheme();
   return (
     <Pressable
       onPress={onPress}
       hitSlop={6}
-      style={({ pressed }) => [glass(t, true), {
+      style={({ pressed }) => [glass(t, true), flat && { boxShadow: 'none' }, {
         width: size, height: size, borderRadius: size / 2, alignItems: 'center', justifyContent: 'center',
         opacity: pressed ? 0.7 : 1, transform: [{ scale: pressed ? 0.94 : 1 }],
       }]}
