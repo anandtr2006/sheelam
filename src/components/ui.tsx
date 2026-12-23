@@ -13,7 +13,7 @@ export type IconName = React.ComponentProps<typeof Ionicons>['name'];
 type Variant = 'display' | 'title' | 'heading' | 'body' | 'bodyBold' | 'caption' | 'label' | 'number';
 
 const VARIANTS: Record<Variant, TextStyle> = {
-  display: { fontFamily: FONTS.heavy, fontSize: 30, lineHeight: 36, letterSpacing: -0.6 },
+  display: { fontFamily: FONTS.heavy, fontSize: 30, lineHeight: 40, letterSpacing: -0.6 },
   title: { fontFamily: FONTS.heavy, fontSize: 22, lineHeight: 28, letterSpacing: -0.3 },
   heading: { fontFamily: FONTS.bold, fontSize: 16.5, lineHeight: 22 },
   body: { fontFamily: FONTS.regular, fontSize: 15, lineHeight: 21 },
