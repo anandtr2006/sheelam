@@ -96,7 +96,7 @@ export default function Today() {
             <Txt variant="label" color={t.accent}>
               {isToday ? 'Today' : WEEKDAY_SHORT[d.getDay()]} · {d.getDate()} {MONTHS[d.getMonth()]}
             </Txt>
-            <Txt variant="display" numberOfLines={2} style={{ fontSize: 28, lineHeight: 34 }}>
+            <Txt variant="display" numberOfLines={2} style={{ fontSize: 28, lineHeight: 38 }}>
               {isToday ? `${greeting()}${name ? `,\n${name}` : ''}` : 'Looking back'}
             </Txt>
           </View>
@@ -114,8 +114,8 @@ export default function Today() {
               <Pressable key={k} disabled={future} onPress={() => setDay(k)} style={[styles.dayCol, { opacity: future ? 0.35 : 1 }]}>
                 <Text style={[styles.dow, { color: selected ? t.accent : t.muted }]}>{WEEKDAY_SHORT[fromKey(k).getDay()].slice(0, 2)}</Text>
                 <ProgressRing size={38} stroke={3} progress={s.total ? s.done / s.total : 0} color={full ? t.leaf : t.accent} track={t.empty}>
-                  <View style={[styles.dayDot, selected && { backgroundColor: t.accent, borderWidth: 1, borderColor: 'rgba(255,255,255,0.25)', borderTopColor: 'rgba(255,255,255,0.7)' }]}>
-                    <Text style={{ color: selected ? t.onAccent : t.text, fontFamily: FONTS.bold, fontSize: 13.5 }}>{fromKey(k).getDate()}</Text>
+                  <View style={[styles.dayDot, selected && { backgroundColor: t.accent, borderWidth: 1, borderColor: 'rgba(255,255,255,0.45)' }]}>
+                    <Text maxFontSizeMultiplier={1.15} style={{ color: selected ? t.onAccent : t.text, fontFamily: FONTS.bold, fontSize: 13.5 }}>{fromKey(k).getDate()}</Text>
                   </View>
                 </ProgressRing>
                 <View style={[styles.todayMark, { backgroundColor: k === todayKey ? t.accent : 'transparent' }]} />
@@ -243,7 +243,8 @@ const styles = StyleSheet.create({
   weekCard: { flexDirection: 'row', justifyContent: 'space-between', borderRadius: 24, paddingVertical: 12, paddingHorizontal: 8 },
   dayCol: { alignItems: 'center', gap: 6, flex: 1 },
   dow: { fontFamily: FONTS.bold, fontSize: 11.5, letterSpacing: 0.3 },
-  dayDot: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
+  // One border colour only: Android drops the rounding when the sides differ.
+  dayDot: { width: 30, height: 30, borderRadius: 15, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   todayMark: { width: 5, height: 5, borderRadius: 3 },
   notice: { flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 20, padding: 14, borderWidth: 1 },
   hero: { flexDirection: 'row', alignItems: 'center', gap: 18, borderRadius: 28, padding: 20 },
