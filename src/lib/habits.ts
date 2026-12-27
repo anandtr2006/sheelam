@@ -182,6 +182,25 @@ export function stepOf(habit: Habit): number {
 }
 
 /**
+ * How much one tap adds on a given day. A habit done in one go (the check-in
+ * equals the whole target) always completes that day's target, even after the
+ * target has grown: 10 squats growing to 14 is one tap of 14, not 10 then 20.
+ * Smaller blocks keep their size, and the last one only adds what's left.
+ */
+export function stepFor(habit: Habit, key: DayKey): number {
+  const s = stepOf(habit);
+  if (habit.kind !== 'count') return s;
+  const oneGo = s >= habit.target && (habit.target > 1 || isTimeUnit(habit.unit));
+  return oneGo ? goal(habit, key) : s;
+}
+
+/** What a tap on the habit adds today: one step, never past the day's target. */
+export function tapAmount(habit: Habit, key: DayKey, value: number): number {
+  const target = goal(habit, key);
+  return Math.max(0, Math.min(stepFor(habit, key), Math.round((target - value) * 100) / 100));
+}
+
+/**
  * Ways to split a daily target into equal check-ins, biggest blocks first:
  * 10 → 10, 5, 2, 1 (1 × 10, 2 × 5, 5 × 2, 10 × 1). At most 20 check-ins.
  */
@@ -617,7 +636,7 @@ export function parseBackup(raw: unknown, todayKey: DayKey): AppState {
  */
 export function widgetTap(habit: Habit, key: DayKey): Habit {
   if (isDone(habit, key) || isSkipped(habit, key)) return setValue(habit, key, 0, key);
-  const next = increment(habit, key, stepOf(habit), key);
+  const next = increment(habit, key, stepFor(habit, key), key);
   const target = goal(habit, key);
   const v = next.log[key]?.value ?? 0;
   return v > target ? setValue(habit, key, target, key) : next;
@@ -626,7 +645,7 @@ export function widgetTap(habit: Habit, key: DayKey): Habit {
 /** Today's check-in slots: one per check-in step (8 at 3 a go = 3 slots: 3, 6, 8). */
 export function slotsOf(habit: Habit, key: DayKey): { count: number; step: number; fills: number[] } {
   const target = goal(habit, key);
-  const step = stepOf(habit);
+  const step = stepFor(habit, key);
   const count = Math.max(1, Math.ceil(target / step - 1e-9));
   const e = habit.log[key];
   const value = e?.skipped ? 0 : e?.value ?? 0;

@@ -6,7 +6,7 @@ import * as Haptics from 'expo-haptics';
 import type { DayKey } from '../lib/types';
 import { actions, useHabit } from '../lib/store';
 import { fromKey, today, WEEKDAY_SHORT, MONTHS } from '../lib/dates';
-import { goal, isDone, isLocked, isSkipped, stepOf } from '../lib/habits';
+import { goal, isDone, isLocked, isSkipped, stepFor } from '../lib/habits';
 import { FONTS, tint, useTheme } from '../lib/theme';
 import { Button, Chip, ToggleRow, Txt } from './ui';
 import { Sheet } from './Sheet';
@@ -52,7 +52,10 @@ export function DaySheet({ habitId, day, onClose }: { habitId?: string; day: Day
     if (n >= target && value < target) Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     else Haptics.selectionAsync();
   };
-  const step = stepOf(habit);
+  // A habit done in one go fills its target in a single tap elsewhere; here the
+  // buttons fine-tune the amount instead.
+  const tap = stepFor(habit, day);
+  const step = tap >= target ? 1 : tap;
   const steps = step > 1 ? [step, step * 2].filter((s) => s < target) : target <= 20 ? [1, 2, 5] : [Math.round(target / 10), Math.round(target / 4), Math.round(target / 2)];
 
   return (

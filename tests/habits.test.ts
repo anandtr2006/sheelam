@@ -285,3 +285,25 @@ test('categories: add, rename (habits follow), merge, delete (habits move to Oth
   assert.equal(s.habits[0].category, 'Other');
   assert.equal(deleteCategory(s, 'Health', B), s, 'built-ins stay');
 });
+
+test('a one-go habit completes the grown target in one tap', async () => {
+  const { stepFor, tapAmount, widgetTap, slotsOf, goal } = await import('../src/lib/habits.ts');
+  const day0 = '2026-12-23';
+  const day4 = '2026-12-27';
+  const h = { ...createHabit({ name: 'Squats' }, '2026-12-23'), kind: 'count', target: 10, step: 10, unit: 'squats', createdAt: day0, growth: { by: 1, every: 1, per: 'day' }, log: {} } as any;
+  assert.equal(goal(h, day4), 14);
+  assert.equal(stepFor(h, day4), 14);
+  assert.equal(tapAmount(h, day4, 0), 14);
+  assert.equal(slotsOf(h, day4).count, 1);
+  assert.equal(widgetTap(h, day4).log[day4].value, 14);
+});
+
+test('smaller blocks keep their size and the last tap only adds what is left', async () => {
+  const { stepFor, tapAmount, slotsOf } = await import('../src/lib/habits.ts');
+  const day4 = '2026-12-27';
+  const h = { ...createHabit({ name: 'Squats' }, '2026-12-23'), kind: 'count', target: 10, step: 5, unit: 'squats', createdAt: '2026-12-23', growth: { by: 1, every: 1, per: 'day' }, log: {} } as any;
+  assert.equal(stepFor(h, day4), 5);
+  assert.equal(tapAmount(h, day4, 10), 4);
+  assert.equal(tapAmount(h, day4, 14), 0);
+  assert.equal(slotsOf(h, day4).count, 3);
+});
